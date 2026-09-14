@@ -1,0 +1,751 @@
+{
+  "generator": "@hey-api/openapi-ts@0.98.2",
+  "sha256": "c1b36da1f59953537ceb447b5b0cf23c3ca28646296faafffc9c90210a0fbfdf",
+  "operations": [
+    {
+      "path": "/addons",
+      "method": "get",
+      "operationId": "GetAddons"
+    },
+    {
+      "path": "/addons/{addon_id}",
+      "method": "get",
+      "operationId": "GetAddonsByAddonId"
+    },
+    {
+      "path": "/addons/{addon_id}",
+      "method": "delete",
+      "operationId": "DeleteAddonsByAddonId"
+    },
+    {
+      "path": "/addons/{addon_id}",
+      "method": "patch",
+      "operationId": "PatchAddonsByAddonId"
+    },
+    {
+      "path": "/assets/{asset_id}",
+      "method": "get",
+      "operationId": "GetAssetsByAssetId"
+    },
+    {
+      "path": "/assets/{asset_id}",
+      "method": "delete",
+      "operationId": "DeleteAssetsByAssetId"
+    },
+    {
+      "path": "/assets/{asset_id}",
+      "method": "patch",
+      "operationId": "PatchAssetsByAssetId"
+    },
+    {
+      "path": "/assets/{asset_id}/tasks",
+      "method": "get",
+      "operationId": "GetAssetsByAssetIdTasks"
+    },
+    {
+      "path": "/assets/{asset_id}/tasks",
+      "method": "post",
+      "operationId": "PostAssetsByAssetIdTasks"
+    },
+    {
+      "path": "/assets/{asset_id}/publishfiles",
+      "method": "get",
+      "operationId": "GetAssetsByAssetIdPublishfiles"
+    },
+    {
+      "path": "/assets/{asset_id}/presets",
+      "method": "get",
+      "operationId": "GetAssetsByAssetIdPresets"
+    },
+    {
+      "path": "/auth/whoami",
+      "method": "get",
+      "operationId": "GetAuthWhoami"
+    },
+    {
+      "path": "/auth/profile",
+      "method": "get",
+      "operationId": "GetAuthProfile"
+    },
+    {
+      "path": "/auth/license",
+      "method": "get",
+      "operationId": "GetAuthLicense"
+    },
+    {
+      "path": "/auth/license",
+      "method": "post",
+      "operationId": "PostAuthLicense"
+    },
+    {
+      "path": "/auth/license",
+      "method": "delete",
+      "operationId": "DeleteAuthLicense"
+    },
+    {
+      "path": "/bots/{key}/signin",
+      "method": "post",
+      "operationId": "PostBotsByKeySignin"
+    },
+    {
+      "path": "/colormanagement",
+      "method": "get",
+      "operationId": "GetColormanagement"
+    },
+    {
+      "path": "/colormanagement/{cm_id}",
+      "method": "get",
+      "operationId": "GetColormanagementByCmId"
+    },
+    {
+      "path": "/colormanagement/{cm_id}",
+      "method": "delete",
+      "operationId": "DeleteColormanagementByCmId"
+    },
+    {
+      "path": "/colormanagement/{cm_id}",
+      "method": "patch",
+      "operationId": "PatchColormanagementByCmId"
+    },
+    {
+      "path": "/comments/{comment_id}",
+      "method": "get",
+      "operationId": "GetCommentsByCommentId"
+    },
+    {
+      "path": "/comments/{comment_id}",
+      "method": "delete",
+      "operationId": "DeleteCommentsByCommentId"
+    },
+    {
+      "path": "/comments/{comment_id}",
+      "method": "patch",
+      "operationId": "PatchCommentsByCommentId"
+    },
+    {
+      "path": "/deadline-repositories",
+      "method": "get",
+      "operationId": "GetDeadline-Repositories"
+    },
+    {
+      "path": "/libraries/{library_id}",
+      "method": "get",
+      "operationId": "GetLibrariesByLibraryId"
+    },
+    {
+      "path": "/libraries/{library_id}",
+      "method": "delete",
+      "operationId": "DeleteLibrariesByLibraryId"
+    },
+    {
+      "path": "/libraries/{library_id}",
+      "method": "patch",
+      "operationId": "PatchLibrariesByLibraryId"
+    },
+    {
+      "path": "/libraries/{library_id}/assets",
+      "method": "get",
+      "operationId": "GetLibrariesByLibraryIdAssets"
+    },
+    {
+      "path": "/libraries/{library_id}/assets",
+      "method": "post",
+      "operationId": "PostLibrariesByLibraryIdAssets"
+    },
+    {
+      "path": "/milestones/{milestone_id}",
+      "method": "get",
+      "operationId": "GetMilestonesByMilestoneId"
+    },
+    {
+      "path": "/milestones/{milestone_id}",
+      "method": "delete",
+      "operationId": "DeleteMilestonesByMilestoneId"
+    },
+    {
+      "path": "/milestones/{milestone_id}",
+      "method": "patch",
+      "operationId": "PatchMilestonesByMilestoneId"
+    },
+    {
+      "path": "/organisations",
+      "method": "get",
+      "operationId": "GetOrganisations"
+    },
+    {
+      "path": "/presets/{preset_id}",
+      "method": "get",
+      "operationId": "GetPresetsByPresetId"
+    },
+    {
+      "path": "/presets/{preset_id}",
+      "method": "delete",
+      "operationId": "DeletePresetsByPresetId"
+    },
+    {
+      "path": "/presets/{preset_id}",
+      "method": "patch",
+      "operationId": "PatchPresetsByPresetId"
+    },
+    {
+      "path": "/projects",
+      "method": "get",
+      "operationId": "GetProjects"
+    },
+    {
+      "path": "/projects/{project_id}",
+      "method": "get",
+      "operationId": "GetProjectsByProjectId"
+    },
+    {
+      "path": "/projects/{project_id}",
+      "method": "patch",
+      "operationId": "PatchProjectsByProjectId"
+    },
+    {
+      "path": "/projects/{project_id}",
+      "method": "delete",
+      "operationId": "DeleteProjectsByProjectId"
+    },
+    {
+      "path": "/projects/",
+      "method": "post",
+      "operationId": "PostProjects"
+    },
+    {
+      "path": "/projects/{project_id}/path/{item_id}",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdPathByItemId"
+    },
+    {
+      "path": "/projects/{project_id}/permissions",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdPermissions"
+    },
+    {
+      "path": "/projects/{project_id}/assets/permissions",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdAssetsPermissions"
+    },
+    {
+      "path": "/projects/{project_id}/shots/permissions",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdShotsPermissions"
+    },
+    {
+      "path": "/projects/{project_id}/archive",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdArchive"
+    },
+    {
+      "path": "/projects/{project_id}/unarchive",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdUnarchive"
+    },
+    {
+      "path": "/projects/{project_id}/colormanagement",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdColormanagement"
+    },
+    {
+      "path": "/projects/{project_id}/colormanagement",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdColormanagement"
+    },
+    {
+      "path": "/projects/{project_id}/colormanagement",
+      "method": "delete",
+      "operationId": "DeleteProjectsByProjectIdColormanagement"
+    },
+    {
+      "path": "/projects/{project_id}/libraries",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdLibraries"
+    },
+    {
+      "path": "/projects/{project_id}/libraries",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdLibraries"
+    },
+    {
+      "path": "/projects/{project_id}/milestones",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdMilestones"
+    },
+    {
+      "path": "/projects/{project_id}/milestones",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdMilestones"
+    },
+    {
+      "path": "/projects/{project_id}/sequences",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdSequences"
+    },
+    {
+      "path": "/projects/{project_id}/sequences",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdSequences"
+    },
+    {
+      "path": "/projects/{project_id}/software",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdSoftware"
+    },
+    {
+      "path": "/projects/{project_id}/software",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdSoftware"
+    },
+    {
+      "path": "/projects/{project_id}/software/{config_id}",
+      "method": "delete",
+      "operationId": "DeleteProjectsByProjectIdSoftwareByConfigId"
+    },
+    {
+      "path": "/projects/{project_id}/software/{config_id}/fork",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdSoftwareByConfigIdFork"
+    },
+    {
+      "path": "/projects/{project_id}/launch",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdLaunch"
+    },
+    {
+      "path": "/projects/{project_id}/tasks",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdTasks"
+    },
+    {
+      "path": "/projects/{project_id}/team",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdTeam"
+    },
+    {
+      "path": "/projects/{project_id}/team",
+      "method": "patch",
+      "operationId": "PatchProjectsByProjectIdTeam"
+    },
+    {
+      "path": "/projects/{project_id}/team",
+      "method": "delete",
+      "operationId": "DeleteProjectsByProjectIdTeam"
+    },
+    {
+      "path": "/projects/{project_id}/team/group",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdTeamGroup"
+    },
+    {
+      "path": "/projects/{project_id}/team/permissions",
+      "method": "patch",
+      "operationId": "PatchProjectsByProjectIdTeamPermissions"
+    },
+    {
+      "path": "/projects/{project_id}/team/migrate",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdTeamMigrate"
+    },
+    {
+      "path": "/projects/{project_id}/team/available",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdTeamAvailable"
+    },
+    {
+      "path": "/projects/{project_id}/wiki",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdWiki"
+    },
+    {
+      "path": "/projects/{project_id}/wiki",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdWiki"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}",
+      "method": "get",
+      "operationId": "GetPublishfilesByPublishfileId"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}",
+      "method": "delete",
+      "operationId": "DeletePublishfilesByPublishfileId"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}",
+      "method": "patch",
+      "operationId": "PatchPublishfilesByPublishfileId"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}/obsolete",
+      "method": "post",
+      "operationId": "PostPublishfilesByPublishfileIdObsolete"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}/obsolete",
+      "method": "delete",
+      "operationId": "DeletePublishfilesByPublishfileIdObsolete"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}/comments",
+      "method": "get",
+      "operationId": "GetPublishfilesByPublishfileIdComments"
+    },
+    {
+      "path": "/publishfiles/{publishfile_id}/comments",
+      "method": "post",
+      "operationId": "PostPublishfilesByPublishfileIdComments"
+    },
+    {
+      "path": "/sequences/{sequence_id}",
+      "method": "get",
+      "operationId": "GetSequencesBySequenceId"
+    },
+    {
+      "path": "/sequences/{sequence_id}",
+      "method": "delete",
+      "operationId": "DeleteSequencesBySequenceId"
+    },
+    {
+      "path": "/sequences/{sequence_id}",
+      "method": "patch",
+      "operationId": "PatchSequencesBySequenceId"
+    },
+    {
+      "path": "/sequences/{sequence_id}/shots",
+      "method": "get",
+      "operationId": "GetSequencesBySequenceIdShots"
+    },
+    {
+      "path": "/sequences/{sequence_id}/shots",
+      "method": "post",
+      "operationId": "PostSequencesBySequenceIdShots"
+    },
+    {
+      "path": "/shots/{shot_id}",
+      "method": "get",
+      "operationId": "GetShotsByShotId"
+    },
+    {
+      "path": "/shots/{shot_id}",
+      "method": "delete",
+      "operationId": "DeleteShotsByShotId"
+    },
+    {
+      "path": "/shots/{shot_id}",
+      "method": "patch",
+      "operationId": "PatchShotsByShotId"
+    },
+    {
+      "path": "/shots/{shot_id}/tasks",
+      "method": "get",
+      "operationId": "GetShotsByShotIdTasks"
+    },
+    {
+      "path": "/shots/{shot_id}/tasks",
+      "method": "post",
+      "operationId": "PostShotsByShotIdTasks"
+    },
+    {
+      "path": "/shots/{shot_id}/publishfiles",
+      "method": "get",
+      "operationId": "GetShotsByShotIdPublishfiles"
+    },
+    {
+      "path": "/shots/{shot_id}/presets",
+      "method": "get",
+      "operationId": "GetShotsByShotIdPresets"
+    },
+    {
+      "path": "/software/",
+      "method": "get",
+      "operationId": "GetSoftware"
+    },
+    {
+      "path": "/software/{software_id}",
+      "method": "get",
+      "operationId": "GetSoftwareBySoftwareId"
+    },
+    {
+      "path": "/software/{software_id}",
+      "method": "delete",
+      "operationId": "DeleteSoftwareBySoftwareId"
+    },
+    {
+      "path": "/software/{software_id}",
+      "method": "patch",
+      "operationId": "PatchSoftwareBySoftwareId"
+    },
+    {
+      "path": "/software/{software_id}/versions",
+      "method": "get",
+      "operationId": "GetSoftwareBySoftwareIdVersions"
+    },
+    {
+      "path": "/software/{software_id}/license",
+      "method": "get",
+      "operationId": "GetSoftwareBySoftwareIdLicense"
+    },
+    {
+      "path": "/software/{software_id}/license",
+      "method": "post",
+      "operationId": "PostSoftwareBySoftwareIdLicense"
+    },
+    {
+      "path": "/software/{software_id}/license",
+      "method": "delete",
+      "operationId": "DeleteSoftwareBySoftwareIdLicense"
+    },
+    {
+      "path": "/softwareconfigs",
+      "method": "get",
+      "operationId": "GetSoftwareconfigs"
+    },
+    {
+      "path": "/softwareconfigs/{config_id}",
+      "method": "get",
+      "operationId": "GetSoftwareconfigsByConfigId"
+    },
+    {
+      "path": "/softwareconfigs/{config_id}",
+      "method": "delete",
+      "operationId": "DeleteSoftwareconfigsByConfigId"
+    },
+    {
+      "path": "/softwareconfigs/{config_id}",
+      "method": "patch",
+      "operationId": "PatchSoftwareconfigsByConfigId"
+    },
+    {
+      "path": "/softwareconfigs/{config_id}/addons",
+      "method": "get",
+      "operationId": "GetSoftwareconfigsByConfigIdAddons"
+    },
+    {
+      "path": "/softwareconfigs/{config_id}/addons",
+      "method": "patch",
+      "operationId": "PatchSoftwareconfigsByConfigIdAddons"
+    },
+    {
+      "path": "/softwareconfigs/{config_id}/icon",
+      "method": "get",
+      "operationId": "GetSoftwareconfigsByConfigIdIcon"
+    },
+    {
+      "path": "/tasks/{task_id}",
+      "method": "get",
+      "operationId": "GetTasksByTaskId"
+    },
+    {
+      "path": "/tasks/{task_id}",
+      "method": "patch",
+      "operationId": "PatchTasksByTaskId"
+    },
+    {
+      "path": "/tasks/{task_id}",
+      "method": "delete",
+      "operationId": "DeleteTasksByTaskId"
+    },
+    {
+      "path": "/tasks/{task_id}/users",
+      "method": "get",
+      "operationId": "GetTasksByTaskIdUsers"
+    },
+    {
+      "path": "/tasks/{task_id}/users/{user_id}",
+      "method": "post",
+      "operationId": "PostTasksByTaskIdUsersByUserId"
+    },
+    {
+      "path": "/tasks/{task_id}/users/{user_id}",
+      "method": "delete",
+      "operationId": "DeleteTasksByTaskIdUsersByUserId"
+    },
+    {
+      "path": "/tasks/{task_id}/statuses",
+      "method": "get",
+      "operationId": "GetTasksByTaskIdStatuses"
+    },
+    {
+      "path": "/tasks/{task_id}/comments",
+      "method": "get",
+      "operationId": "GetTasksByTaskIdComments"
+    },
+    {
+      "path": "/tasks/{task_id}/comments",
+      "method": "post",
+      "operationId": "PostTasksByTaskIdComments"
+    },
+    {
+      "path": "/tasks/{task_id}/publishfiles",
+      "method": "get",
+      "operationId": "GetTasksByTaskIdPublishfiles"
+    },
+    {
+      "path": "/tasks/{task_id}/publishfiles",
+      "method": "post",
+      "operationId": "PostTasksByTaskIdPublishfiles"
+    },
+    {
+      "path": "/wiki/{wiki_id}",
+      "method": "get",
+      "operationId": "GetWikiByWikiId"
+    },
+    {
+      "path": "/wiki/{wiki_id}",
+      "method": "patch",
+      "operationId": "PatchWikiByWikiId"
+    },
+    {
+      "path": "/wiki/{wiki_id}",
+      "method": "delete",
+      "operationId": "DeleteWikiByWikiId"
+    },
+    {
+      "path": "/templates/resolve",
+      "method": "post",
+      "operationId": "PostTemplatesResolve"
+    },
+    {
+      "path": "/templates/parse",
+      "method": "post",
+      "operationId": "PostTemplatesParse"
+    },
+    {
+      "path": "/templates/parse/bulk",
+      "method": "post",
+      "operationId": "PostTemplatesParseBulk"
+    },
+    {
+      "path": "/templates/format",
+      "method": "post",
+      "operationId": "PostTemplatesFormat"
+    },
+    {
+      "path": "/userprefs/{item_id}/{user_id}",
+      "method": "get",
+      "operationId": "GetUserprefsByItemIdByUserId"
+    },
+    {
+      "path": "/userprefs/{item_id}/{user_id}",
+      "method": "patch",
+      "operationId": "PatchUserprefsByItemIdByUserId"
+    },
+    {
+      "path": "/userprefs/{item_id}/{user_id}",
+      "method": "delete",
+      "operationId": "DeleteUserprefsByItemIdByUserId"
+    },
+    {
+      "path": "/usergroups/{item_id}",
+      "method": "get",
+      "operationId": "GetUsergroupsByItemId"
+    },
+    {
+      "path": "/usergroups/{item_id}",
+      "method": "patch",
+      "operationId": "PatchUsergroupsByItemId"
+    },
+    {
+      "path": "/usergroups/{item_id}",
+      "method": "delete",
+      "operationId": "DeleteUsergroupsByItemId"
+    },
+    {
+      "path": "/usergroups/{item_id}/members",
+      "method": "post",
+      "operationId": "PostUsergroupsByItemIdMembers"
+    },
+    {
+      "path": "/usergroups/{item_id}/members",
+      "method": "delete",
+      "operationId": "DeleteUsergroupsByItemIdMembers"
+    },
+    {
+      "path": "/advanced/query/aql",
+      "method": "post",
+      "operationId": "PostAdvancedQueryAql"
+    },
+    {
+      "path": "/advanced/traverse/{key}",
+      "method": "post",
+      "operationId": "PostAdvancedTraverseByKey"
+    },
+    {
+      "path": "/status",
+      "method": "get",
+      "operationId": "GetStatus"
+    },
+    {
+      "path": "/shutdown",
+      "method": "post",
+      "operationId": "PostShutdown"
+    },
+    {
+      "path": "/advanced/permissions/{key}",
+      "method": "get",
+      "operationId": "GetAdvancedPermissionsByKey"
+    },
+    {
+      "path": "/advanced/items/{key}",
+      "method": "get",
+      "operationId": "GetAdvancedItemsByKey"
+    },
+    {
+      "path": "/advanced/items/{key}",
+      "method": "patch",
+      "operationId": "PatchAdvancedItemsByKey"
+    },
+    {
+      "path": "/advanced/items/{key}",
+      "method": "delete",
+      "operationId": "DeleteAdvancedItemsByKey"
+    },
+    {
+      "path": "/advanced/items/{key}/permissions",
+      "method": "get",
+      "operationId": "GetAdvancedItemsByKeyPermissions"
+    },
+    {
+      "path": "/advanced/items/{key}/permissions",
+      "method": "patch",
+      "operationId": "PatchAdvancedItemsByKeyPermissions"
+    },
+    {
+      "path": "/advanced/items/{key}/permissions",
+      "method": "post",
+      "operationId": "PostAdvancedItemsByKeyPermissions"
+    },
+    {
+      "path": "/advanced/items/{key}/permissions",
+      "method": "delete",
+      "operationId": "DeleteAdvancedItemsByKeyPermissions"
+    },
+    {
+      "path": "/advanced/items/{key}/thumbnail",
+      "method": "post",
+      "operationId": "PostAdvancedItemsByKeyThumbnail"
+    },
+    {
+      "path": "/advanced/items/{key}/templates",
+      "method": "get",
+      "operationId": "GetAdvancedItemsByKeyTemplates"
+    },
+    {
+      "path": "/advanced/items/{key}/templates/available",
+      "method": "get",
+      "operationId": "GetAdvancedItemsByKeyTemplatesAvailable"
+    },
+    {
+      "path": "/advanced/domain/users",
+      "method": "get",
+      "operationId": "GetAdvancedDomainUsers"
+    },
+    {
+      "path": "/advanced/domain/licenses",
+      "method": "get",
+      "operationId": "GetAdvancedDomainLicenses"
+    }
+  ]
+}

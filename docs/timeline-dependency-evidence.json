@@ -1,0 +1,42 @@
+{
+  "date": "2026-09-14",
+  "nativeTimelineReferences": [
+    {
+      "sequence": "Bamboo_Crater_Lake_DEV",
+      "sequenceId": "7cd9e1d4-c21a-40f9-8df1-5ed309869e1f",
+      "trackType": "Audio",
+      "trackIndex": 1,
+      "trackName": "Audio 1",
+      "muted": false,
+      "name": "VW_6240x2700_GENERIC_Sneaky.mp4",
+      "projectName": "VW_6240x2700_GENERIC_Sneaky.mp4",
+      "path": "/System/Volumes/Data/buck/work/current/BAMBOO_CRATER_LAKE_APLCA-L0140/Post/Conform/Render/Deliverables/GenericRetail/VW_6240x2700_GENERIC_Sneaky.mp4",
+      "disabled": false,
+      "start": "0",
+      "end": "8966764800000"
+    }
+  ],
+  "auditWithTrackLocations": {
+    "root": "/buck/work/current/POST_SANDBOX",
+    "mappedRoot": "/buck/work/current/POST_SANDBOX",
+    "scanned": 7,
+    "issues": [],
+    "mutated": false
+  },
+  "mutated": false,
+  "laterNativeAudioInspection": {
+    "selected": "7cd9e1d4-c21a-40f9-8df1-5ed309869e1f",
+    "active": "7cd9e1d4-c21a-40f9-8df1-5ed309869e1f",
+    "sequence": "Bamboo_Crater_Lake_DEV",
+    "items": [
+      {
+        "track": 1,
+        "name": "VW_6240x2700_GENERIC_Sneaky.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/Edits/ppro/render/edit/VW_6240x2700_GENERIC_Sneaky.mp4",
+        "muted": false,
+        "disabled": false
+      }
+    ]
+  },
+  "note": "The initial inspection found the enabled A1 reference outside POST_SANDBOX. A later read during the same task returned the results recorded below; no media was modified by the assistant."
+}

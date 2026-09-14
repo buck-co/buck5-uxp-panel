@@ -1,0 +1,29 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!dist-browser",
+      "!release",
+      "!bun.lock",
+      "!.local",
+      "!vendor",
+      "!packages/buck5-uxp-client/src/generated",
+      "!packages/buck5-uxp-client/schema"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  }
+}

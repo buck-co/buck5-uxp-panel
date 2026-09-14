@@ -1,0 +1,63 @@
+{
+  "date": "2026-09-12",
+  "host": "Premiere Pro 26.5.0",
+  "platform": "macOS",
+  "transport": "Actual running BUCK5 Desktop bridge",
+  "scope": "Temporary project writes only; real Desktop dialog startup",
+  "dialogs": [
+    {
+      "tool": "OpenDialog",
+      "requests": ["settings", "context"],
+      "passed": true
+    },
+    {
+      "tool": "SaveDialog",
+      "requests": ["settings", "context"],
+      "passed": true
+    }
+  ],
+  "native": {
+    "results": [
+      {
+        "create": {
+          "status": "success"
+        }
+      },
+      {
+        "saveAs": {
+          "status": "success"
+        }
+      },
+      {
+        "collision": {
+          "status": "failed"
+        }
+      },
+      {
+        "open": {
+          "value": true
+        }
+      },
+      {
+        "save": {
+          "value": true
+        }
+      },
+      {
+        "fromTemplate": {
+          "status": "success"
+        }
+      }
+    ],
+    "messages": [
+      "New workfile created.",
+      "Workfile saved.",
+      "The destination already exists. Choose a new version in Save workfile.",
+      "Workfile opened.",
+      "Workfile saved.",
+      "New workfile created."
+    ],
+    "nonemptyFiles": true,
+    "originalProjectRestored": true
+  }
+}

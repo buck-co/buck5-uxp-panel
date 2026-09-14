@@ -1,0 +1,17 @@
+{
+  "date": "2026-09-14",
+  "nativeStartup": {
+    "bridge": {
+      "requests": ["configuration", "context", "publish_items"],
+      "groups": 2,
+      "passed": true,
+      "mutated": false
+    },
+    "control": true
+  },
+  "tests": {
+    "passed": 52,
+    "assertions": 1082
+  },
+  "nativeBatchExport": "Not run by the assistant; artist acceptance pending."
+}

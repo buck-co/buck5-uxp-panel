@@ -1,0 +1,31 @@
+import { expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { setProperty } from '../src/runtime/renderer';
+
+test('replaces listeners, resets properties, and removes stale styles/classes', async () => {
+  const window = new Window();
+  const button = window.document.createElement('button');
+  const node = button as unknown as Node;
+  let a = 0;
+  let b = 0;
+  setProperty(node, 'onClick', () => a++);
+  button.click();
+  setProperty(node, 'onClick', () => b++);
+  button.click();
+  expect([a, b]).toEqual([1, 1]);
+  setProperty(node, 'onClick', undefined);
+  button.click();
+  expect(b).toBe(1);
+  setProperty(node, 'disabled', true);
+  expect(button.disabled).toBe(true);
+  setProperty(node, 'disabled', false);
+  expect(button.disabled).toBe(false);
+  setProperty(node, 'style', { color: 'red' });
+  setProperty(node, 'style', {}, { color: 'red' });
+  expect(button.style.color).toBe('');
+  setProperty(node, 'classList', { active: true });
+  setProperty(node, 'classList', {}, { active: true });
+  expect(button.className).toBe('');
+  expect(() => setProperty(node, 'innerHTML', '<div/>')).toThrow();
+  await window.happyDOM.close();
+});

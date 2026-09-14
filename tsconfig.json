@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": ["bun", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@rehearsal-host": ["src/publisher/rehearsal-native.ts"],
+      "@workfile-host": ["src/workfiles/premiere.ts"],
+      "@workfile-access": ["src/workfiles/access.ts"],
+      "@/*": ["src/*"],
+      "@host": ["src/host/premiere.ts"],
+      "@settings": ["src/connection/settings.ts"],
+      "@uxp-renderer": ["src/runtime/renderer.ts"],
+      "@publisher-host": ["src/publisher/premiere.ts"],
+      "@publisher-files": ["src/publisher/files.ts"]
+    }
+  },
+  "include": ["src", "scripts", "tests", "*.ts"]
+}

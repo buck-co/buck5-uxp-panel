@@ -1,0 +1,41 @@
+{
+  "date": "2026-09-13",
+  "host": "Premiere Pro 26.5.0",
+  "platform": "macOS",
+  "scope": "Read-only sequence, context, preset and actual Desktop Publisher handshake. No render.",
+  "sequenceCount": 145,
+  "dimensions": [3120, 1350],
+  "range": {
+    "startTicks": "0",
+    "endTicks": "8966764800000",
+    "seconds": 35.3,
+    "frames": 1059,
+    "fps": 30
+  },
+  "context": {
+    "project": {
+      "id": "493268704",
+      "name": "POST_SANDBOX",
+      "type": "Project"
+    },
+    "sequence": {
+      "id": "493268757",
+      "name": "Sandbox",
+      "type": "Sequence"
+    },
+    "shot": {
+      "id": "493372402",
+      "name": "DEV010",
+      "type": "Shot"
+    },
+    "task": {
+      "id": "493372414",
+      "name": "Previs",
+      "type": "Task"
+    }
+  },
+  "extension": "mpeg",
+  "requests": ["configuration", "context", "publish_items"],
+  "passed": true,
+  "rendered": false
+}

@@ -1,0 +1,65 @@
+{
+  "date": "2026-09-14",
+  "nativeInspection": {
+    "capabilities": {
+      "otio": true,
+      "ame": true
+    },
+    "sequence": "Bamboo_Crater_Lake_DEV",
+    "sequenceId": "7cd9e1d4-c21a-40f9-8df1-5ed309869e1f",
+    "files": [
+      {
+        "name": "CR010_Intro_comp_v014.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/shots/CraterLake/CR010_Intro/Comp/nuke/render/CR010_Intro_comp_v014/CR010_Intro_comp_v014.mp4",
+        "kind": "media",
+        "offline": false
+      },
+      {
+        "name": "CR020_Shimmy_comp_v023.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/shots/CraterLake/CR020_Shimmy/Comp/nuke/render/CR020_Shimmy_comp_v023/CR020_Shimmy_comp_v023.mp4",
+        "kind": "media",
+        "offline": false
+      },
+      {
+        "name": "CR030_SwitchLines_comp_v010.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/shots/CraterLake/CR030_SwitchLines/Comp/nuke/render/CR030_SwitchLines_comp_v010/CR030_SwitchLines_comp_v010.mp4",
+        "kind": "media",
+        "offline": false
+      },
+      {
+        "name": "CR040_SoulTrain_comp_v013.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/shots/CraterLake/CR040_SoulTrain/Comp/nuke/render/CR040_SoulTrain_comp_v013/CR040_SoulTrain_comp_v013.mp4",
+        "kind": "media",
+        "offline": false
+      },
+      {
+        "name": "CR050_Apple_comp_v011.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/shots/CraterLake/CR050_Apple/Comp/nuke/render/CR050_Apple_comp_v011/CR050_Apple_comp_v011.mp4",
+        "kind": "media",
+        "offline": false
+      },
+      {
+        "name": "CR060_Ranger_comp_v002.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/POST_SANDBOX/Production/shots/CraterLake/CR060_Ranger/Comp/nuke/render/CR060_Ranger_comp_v002/CR060_Ranger_comp_v002.mp4",
+        "kind": "media",
+        "offline": false
+      },
+      {
+        "name": "VW_6240x2700_GENERIC_Sneaky.mp4",
+        "path": "/System/Volumes/Data/buck/work/current/BAMBOO_CRATER_LAKE_APLCA-L0140/Post/Conform/Render/Deliverables/GenericRetail/VW_6240x2700_GENERIC_Sneaky.mp4",
+        "kind": "media",
+        "offline": false
+      }
+    ],
+    "issues": [],
+    "sequences": 1,
+    "mutated": false
+  },
+  "nativeBridgeStartup": {
+    "requests": ["configuration", "context", "publish_items"],
+    "passed": true,
+    "mutated": false
+  },
+  "validation": "Automated tests and native read-only inspection; artist Validate/OTIO/AME acceptance pending.",
+  "nativeRehearsalControls": ["Choose media root", "Rehearse in Desktop"]
+}

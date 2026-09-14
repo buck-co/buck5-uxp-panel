@@ -1,0 +1,51 @@
+{
+  "date": "2026-09-12",
+  "host": { "app": "premierepro", "version": "26.5.0", "platform": "macOS" },
+  "nativePanelAfterFinalLoad": {
+    "connected": true,
+    "api": true,
+    "bridge": true,
+    "tools": true,
+    "signedIn": true,
+    "errors": []
+  },
+  "realDesktopSmokeTest": {
+    "api": true,
+    "authenticated": true,
+    "bridge": true,
+    "launcher": true,
+    "toolRoomRoundTrip": true
+  },
+  "nativeIsolatedApiFixture": {
+    "operations": 149,
+    "jsonBodiesVerified": 49,
+    "multipartFilesVerified": 1,
+    "httpErrorHandling": true,
+    "emptyJsonHandling": true,
+    "productionMutationRequests": 0
+  },
+  "originalClientComparison": {
+    "requestsMatched": 149,
+    "typeDeclarationsMatched": 810
+  },
+  "automatedChecks": {
+    "testsPassed": 13,
+    "testsFailed": 0,
+    "assertions": 799,
+    "typecheck": "passed",
+    "lint": "passed",
+    "browserBuild": "passed",
+    "ccxBuild": "passed"
+  },
+  "sha256": {
+    "dist/panel.js": "4d1d3419c425e0e98f6be37ec2a97cc51a11f2be5696a347c48c7083186a8b33",
+    "dist/manifest.json": "311fa7e007c37449459b5078d18b9357f461b25fee2b99126806dc0094800b1d",
+    "packages/buck5-uxp-client/schema/openapi.json": "c1b36da1f59953537ceb447b5b0cf23c3ca28646296faafffc9c90210a0fbfdf"
+  },
+  "limits": [
+    "Desktop restart requires regenerating and importing its endpoint file.",
+    "Native validation covers Premiere 26.5 on macOS only.",
+    "Clean CCX installation and visual dock/resize/theme checks remain distribution validation.",
+    "Publishing and export-manager host workflows remain deferred."
+  ]
+}

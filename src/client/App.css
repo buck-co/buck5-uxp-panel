@@ -1,0 +1,222 @@
+/* Palette and sizing adapted from buck-post-tools-svelte/variables.scss.
+   Shared tokens keep future UXP controls consistent with the CEP tools. */
+:root {
+  --surface: #232323;
+  --surface-dark: #1d1d1e;
+  --field: #161616;
+  --text: #adadad;
+  --text-selected: #c1c1c1;
+  --text-muted: #808080;
+  --border: #474747;
+  --active: #086ce7;
+  --success: #3caea3;
+  --error: #ed553b;
+  --radius: 2px;
+}
+body {
+  margin: 0;
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 12px;
+}
+.panel {
+  padding: 4px;
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 8px;
+}
+h1 {
+  margin: 0;
+  color: var(--text-selected);
+  font-size: 12px;
+  font-weight: bold;
+}
+.host-label {
+  margin-left: 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.section-heading {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+h2 {
+  margin: 0;
+  padding: 4px 8px;
+  border-bottom: 2px solid var(--active);
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--text-selected);
+}
+p {
+  margin: 0;
+}
+.preview {
+  padding: 4px 6px;
+  margin-bottom: 6px;
+  border-left: 2px solid var(--active);
+  background-color: var(--surface-dark);
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.tool-card {
+  padding: 6px;
+  border-radius: var(--radius);
+  background-color: var(--surface-dark);
+}
+.card-heading {
+  padding: 2px 0 8px;
+  color: var(--text-selected);
+  font-size: 11px;
+}
+.field-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+}
+.field-label {
+  width: 58px;
+  flex-shrink: 0;
+  margin-right: 4px;
+  font-size: 11px;
+}
+.field-value {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--field);
+  color: var(--text-selected);
+  font-size: 11px;
+  overflow-wrap: break-word;
+}
+.empty-state {
+  padding: 6px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.action-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+button {
+  margin: 0;
+  padding: 2px 6px;
+  min-height: 22px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: normal;
+  cursor: pointer;
+}
+button:hover {
+  color: var(--active);
+  border-color: var(--active);
+}
+button:focus {
+  border-color: var(--text-selected);
+}
+button:active {
+  background-color: var(--field);
+}
+button:disabled {
+  color: var(--text-muted);
+  border-color: transparent;
+  opacity: 0.5;
+  background-color: var(--border);
+  cursor: default;
+}
+.error {
+  margin-top: 6px;
+  padding: 4px 6px;
+  border-left: 2px solid var(--error);
+  color: var(--text-selected);
+  font-size: 11px;
+}
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.connection-status {
+  display: flex;
+  align-items: center;
+}
+.status-dot {
+  color: var(--success);
+  margin-right: 5px;
+  font-size: 10px;
+}
+.status-error {
+  color: var(--error);
+}
+.version {
+  margin-left: 8px;
+}
+.connection-card {
+  margin-top: 6px;
+}
+.connection-message {
+  padding: 4px 0;
+  font-size: 11px;
+  overflow-wrap: break-word;
+}
+.connection-checks {
+  display: flex;
+  padding: 4px 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.connection-checks span {
+  margin-right: 12px;
+}
+.check-ok {
+  color: var(--success);
+}
+.connection-actions {
+  flex-wrap: wrap;
+}
+.connection-actions button {
+  margin-left: 4px;
+  margin-top: 4px;
+}
+input.field-value {
+  width: 100%;
+  font-family: Helvetica, Arial, sans-serif;
+}
+.workfiles {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.sequence-list {
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.sequence-choice {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  font-size: 11px;
+}
+.sequence-choice input {
+  margin-right: 6px;
+}
+.sequence-choice span {
+  overflow-wrap: break-word;
+}

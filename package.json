@@ -1,0 +1,45 @@
+{
+  "name": "buck5-uxp-panel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.3.14",
+  "scripts": {
+    "dev": "bun --bun vite build --watch --mode development",
+    "dev:browser": "bun --bun vite --mode browser",
+    "build": "bun run typecheck && bun --bun vite build && bun run validate",
+    "build:browser": "bun --bun vite build --mode browser",
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun run build && bun test",
+    "validate": "bun scripts/validate.ts",
+    "check": "bun run test && bun run lint",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "package": "bun run build && bun scripts/package.ts",
+    "generate:client": "bun --bun openapi-ts && bun scripts/adapt-client.ts",
+    "desktop:discover": "bun scripts/discover-desktop.ts",
+    "build:diagnostics": "bun build src/connection/diagnostics.ts --target=browser --format=cjs --outfile=dist/connection-check.js",
+    "compare:client": "bun scripts/compare-client.ts",
+    "test:native-fixture": "bun scripts/transport-fixture.ts",
+    "build:workfile-diagnostics": "bun build src/workfiles/diagnostics.ts --target=browser --format=cjs --external=premierepro --external=uxp --outfile=dist/workfile-check.js"
+  },
+  "dependencies": {
+    "solid-js": "^1.9.9",
+    "@buck5/bridge": "workspace:*",
+    "@buck5/uxp-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.0",
+    "@hey-api/openapi-ts": "0.98.2",
+    "@types/bun": "^1.3.0",
+    "fflate": "^0.8.2",
+    "happy-dom": "^20.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.0",
+    "vite-plugin-solid": "^2.11.14"
+  },
+  "workspaces": [
+    "packages/*",
+    "vendor/*"
+  ]
+}
