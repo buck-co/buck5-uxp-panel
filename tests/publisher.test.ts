@@ -9,6 +9,7 @@ import {
   rangeInfo,
   validatePlan,
 } from '../src/publisher/model';
+import { resolveRenderOutput } from '../src/publisher/output';
 import type {
   Entity,
   ExportFolder,
@@ -38,8 +39,7 @@ function fixture() {
     },
     context: {
       project: item('Project', 'p'),
-      sequence: item('Sequence', 's'),
-      shot: item('Shot', 'sh'),
+      edit: item('Edit', 'ed'),
       task: item('Task', 't'),
     },
     range: 'full',
@@ -91,6 +91,125 @@ function fixture() {
   };
 }
 describe('Publisher preflight and test export', () => {
+  test('formats tokenized render paths and selects the next available version', async () => {
+    const calls: { body: unknown }[] = [];
+    const client = createClient({
+      baseUrl: 'http://localhost:1',
+      fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
+        calls.push({ body: JSON.parse(String(init?.body)) });
+        const body = JSON.parse(String(init?.body)) as {
+          data: { version: string };
+        };
+        const version = body.data.version;
+        return new Response(
+          JSON.stringify({
+            templateName: 'dcc_shot_movie_render',
+            output:
+              version === '*'
+                ? '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v*/Edit_v*.mov'
+                : `/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v${version.padStart(3, '0')}/Edit_v${version.padStart(3, '0')}.mov`,
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch,
+    });
+    const context = {
+      project: item('Project', 'p'),
+      edit: item('Edit', 'ed'),
+      task: item('Task', 't'),
+    };
+    const entries = [
+      {
+        name: 'Edit name_Task name_v001',
+        nativePath:
+          '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v001',
+        isFile: false,
+        getMetadata: async () => ({ size: 0 }),
+        getEntries: async () => [],
+      },
+      {
+        name: 'Edit name_Task name_v012',
+        nativePath:
+          '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v002',
+        isFile: false,
+        getMetadata: async () => ({ size: 0 }),
+        getEntries: async () => [],
+      },
+      {
+        name: 'Other edit_Task name_v099',
+        nativePath:
+          '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit name_x_Task name_v004',
+        isFile: false,
+        getMetadata: async () => ({ size: 0 }),
+        getEntries: async () => [],
+      },
+    ];
+    const folder = {
+      nativePath:
+        '/buck/work/current/Project name/Production/edits/Edit name/Task name/ppro/render',
+      getMetadata: async () => ({ size: 0 }),
+      getEntries: async () => entries,
+    };
+    const resolvedFolders: string[] = [];
+    const files = {
+      projectFolder: async () => folder,
+      pickPreset: async () => null,
+      listPresets: async () => [],
+      pickFolder: async () => null,
+      resolveFolder: async (path: string) => {
+        resolvedFolders.push(path);
+        return folder;
+      },
+    };
+    const output = await resolveRenderOutput(client, files, context, 'mov');
+    expect(output).toMatchObject({
+      path: '/buck/work/current/Project name/Production/edits/Edit name/Task name/ppro/render/Edit name_Task name_v013/Edit name_Task name_v013.mov',
+      filename: 'Edit name_Task name_v013.mov',
+      version: 13,
+    });
+    expect(output.folder).toBe(folder);
+    expect(resolvedFolders).toEqual([
+      folder.nativePath,
+      `${folder.nativePath}/Edit name_Task name_v013`,
+    ]);
+    expect(
+      (calls[0].body as { data: Record<string, string> }).data,
+    ).toMatchObject({
+      project: 'Project name',
+      software: 'ppro',
+      shot: 'Edit name',
+      task: 'Task name',
+      sequence: 'edits',
+      output: 'Edit name_Task name',
+      extension: 'mov',
+      network_share: 'buck',
+      version: '*',
+    });
+  });
+  test('removes the Sequence level and preserves Edit/task names across platform paths', async () => {
+    const context = fixture().plan.context;
+    for (const [prefix, expectedPrefix] of [
+      ['/buck', '/buck'],
+      ['/System/Volumes/Data/buck', '/buck'],
+      ['\\\\buck', '//buck'],
+    ]) {
+      for (const category of ['shots', 'edits']) {
+        let path = `${prefix}/work/current/shots/Production/${category}/shots/shots/shots/ppro/render/old/old.mov`;
+        if (prefix.startsWith('\\')) path = path.replace(/\//g, '\\');
+        const client = createClient({
+          fetch: (async (_url: string | URL | Request) =>
+            new Response(JSON.stringify({ output: path }), {
+              headers: { 'Content-Type': 'application/json' },
+            })) as typeof fetch,
+        });
+        expect(
+          await contextApi.formatRenderPath(client, context, 'mov', '12'),
+        ).toBe(
+          `${expectedPrefix}/work/current/shots/Production/edits/shots/shots/ppro/render/Edit name_Task name_v012/Edit name_Task name_v012.mov`,
+        );
+      }
+    }
+  });
   test('computes full and In/Out ranges with exact tick arithmetic', () => {
     const { plan } = fixture();
     expect(rangeInfo(plan.sequence, 'full')).toMatchObject({
@@ -150,6 +269,26 @@ describe('Publisher preflight and test export', () => {
     expect(f.calls).toEqual([path]);
     expect(f.messages.at(-1)).toContain('output found');
     expect(() => exportFilename(f.plan, '../mp4', '1')).toThrow('valid output');
+  });
+  test('uses the BUCK5 formatted output filename when one is present', async () => {
+    const f = fixture();
+    f.plan.outputPath = '/exports/Edit_v004/Edit_v004.mp4';
+    f.plan.outputVersion = 4;
+    const outputFolder = {
+      ...f.folder,
+      nativePath: '/exports/Edit_v004',
+      getEntries: f.folder.getEntries,
+    };
+    f.plan.outputFolder = outputFolder.nativePath;
+    const output = await testExport(
+      f.host,
+      f.plan,
+      outputFolder,
+      f.preset,
+      () => true,
+      f.report,
+    );
+    expect(output).toBe('/exports/Edit_v004/Edit_v004.mp4');
   });
   test('false native response and missing output never report success', async () => {
     for (const accepted of [false, true]) {
@@ -223,30 +362,86 @@ describe('Publisher preflight and test export', () => {
       ),
     ).toContain('.mp4');
   });
-  test('validates task ancestry using API data instead of accepting a typed key', async () => {
+  test('validates Edit/task membership without a BUCK sequence', async () => {
     const f = fixture();
-    let bad = false;
+    let bad: 'edit' | 'task' | null = null;
+    const requests: { path: string; query?: string }[] = [];
     const client = createClient({
       baseUrl: 'http://localhost:1',
-      fetch: (async (_url: string | URL | Request) =>
-        new Response(
-          JSON.stringify(
-            Object.values(f.plan.context).map((value) => ({
-              _key: bad && value.type === 'Shot' ? 'wrong' : value.id,
+      fetch: (async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        const query = init?.body
+          ? JSON.parse(String(init.body)).query
+          : undefined;
+        requests.push({ path, query });
+        expect(path).not.toContain('/sequences');
+        const key = path.endsWith('/p') ? 'edit' : 'task';
+        const value = f.plan.context[key];
+        return new Response(
+          JSON.stringify([
+            {
+              _key: bad === key ? 'wrong' : value.id,
               type: value.type,
               data: { name: value.name },
-            })),
-          ),
+            },
+          ]),
           { headers: { 'Content-Type': 'application/json' } },
-        )) as typeof fetch,
+        );
+      }) as typeof fetch,
     });
     expect(await contextApi.validate(client, f.plan.context)).toEqual(
       f.plan.context,
     );
-    bad = true;
-    await expect(contextApi.validate(client, f.plan.context)).rejects.toThrow(
-      'does not belong',
-    );
+    expect(requests).toContainEqual({
+      path: '/advanced/traverse/p',
+      query: "# -($Child, 2)> item.type == 'Edit' VIEW item",
+    });
+    expect(requests).toContainEqual({
+      path: '/advanced/traverse/ed',
+      query: '# -()> 0,0 $Task VIEW item',
+    });
+    for (const key of ['edit', 'task'] as const) {
+      bad = key;
+      await expect(contextApi.validate(client, f.plan.context)).rejects.toThrow(
+        'does not belong',
+      );
+    }
+  });
+  test('requires launch production metadata and rejects malformed traverse responses', async () => {
+    expect(
+      contextApi.launchProject({
+        projectName: 'ENV_PRODUCTION',
+        projectId: '42',
+      }),
+    ).toEqual({ id: '42', name: 'ENV_PRODUCTION', type: 'Project' });
+    for (const value of [
+      null,
+      {},
+      { projectName: 'Production' },
+      { projectId: '42' },
+    ])
+      expect(() => contextApi.launchProject(value)).toThrow('Launch Premiere');
+    for (const response of [
+      {},
+      [{ _key: 's', type: 'Shot', data: { name: 'wrong' } }],
+      [{ _key: 'e', type: 'Edit' }],
+    ]) {
+      const client = createClient({
+        fetch: (async (_url: string | URL | Request) =>
+          new Response(JSON.stringify(response), {
+            headers: { 'Content-Type': 'application/json' },
+          })) as typeof fetch,
+      });
+      await expect(contextApi.edits(client, '42')).rejects.toThrow();
+    }
+    const client = createClient({
+      fetch: (async (_url: string | URL | Request) =>
+        new Response('[]', {
+          headers: { 'Content-Type': 'application/json' },
+        })) as typeof fetch,
+    });
+    expect(await contextApi.edits(client, '42')).toEqual([]);
+    expect(await contextApi.tasks(client, 'edit')).toEqual([]);
   });
   test('Desktop preview preserves phase context and cannot save, render, or register a publish', async () => {
     const f = fixture(),
@@ -265,6 +460,12 @@ describe('Publisher preflight and test export', () => {
     );
     const request = async (name: string, payload?: unknown) =>
       (await handlers.get(name)?.(payload)) as Record<string, unknown>;
+    expect(await request('context')).toMatchObject({
+      workfileContext: { edit: { _key: 'ed', type: 'Edit' } },
+    });
+    expect((await request('context')).workfileContext).not.toHaveProperty(
+      'shot',
+    );
     const items = await request('publish_items');
     expect(items.value).toHaveLength(1);
     const id = 'premiere:project-guid:sequence-guid',

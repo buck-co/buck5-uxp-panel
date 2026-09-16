@@ -1,4 +1,6 @@
+import { readLaunchEnvironment } from '@launch-environment';
 import { type Endpoints, validateEndpoints } from './endpoints';
+import { resolveStartup } from './launch-context';
 
 interface FileEntry {
   read(): Promise<string>;
@@ -20,6 +22,9 @@ declare const require: (name: 'uxp') => {
 };
 
 export const settings = {
+  async startup() {
+    return resolveStartup(readLaunchEnvironment, () => settings.load());
+  },
   async load(): Promise<Endpoints | null> {
     const folder = await require('uxp').storage.localFileSystem.getDataFolder();
     let file: FileEntry;

@@ -5,6 +5,11 @@
   "type": "module",
   "packageManager": "bun@1.3.14",
   "scripts": {
+    "build:native": "bun scripts/build-native.ts",
+    "test:native": "bun scripts/test-native.ts",
+    "dev:hybrid": "bun --bun vite build --watch --mode hybrid",
+    "build:hybrid": "bun run typecheck && bun --bun vite build --mode hybrid && bun scripts/validate.ts --hybrid",
+    "package:hybrid": "bun run build:hybrid && bun scripts/package.ts --hybrid",
     "dev": "bun --bun vite build --watch --mode development",
     "dev:browser": "bun --bun vite --mode browser",
     "build": "bun run typecheck && bun --bun vite build && bun run validate",

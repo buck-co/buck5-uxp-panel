@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { canonicalPath, pathRelativeTo, samePath } from '../src/paths';
+import {
+  buckProjectFolder,
+  canonicalPath,
+  pathRelativeTo,
+  samePath,
+} from '../src/paths';
 import { auditDependencies } from '../src/publisher/dependencies';
 import { createWorkfileAccess, type Entry } from '../src/workfiles/access';
 import { projectPath } from '../src/workfiles/types';
@@ -57,6 +62,26 @@ describe('BUCK namespace paths', () => {
     expect(canonicalPath('\\\\server\\share\\cut.prproj')).toBe(
       '//server/share/cut.prproj',
     );
+  });
+  test('builds the inherited BUCK project folder with platform separators', () => {
+    expect(buckProjectFolder('POST_SANDBOX', 'darwin')).toBe(
+      '/buck/work/current/POST_SANDBOX',
+    );
+    expect(buckProjectFolder('POST_SANDBOX', 'linux')).toBe(
+      '/buck/work/current/POST_SANDBOX',
+    );
+    expect(buckProjectFolder('POST_SANDBOX', 'win32')).toBe(
+      '\\\\buck\\work\\current\\POST_SANDBOX',
+    );
+    for (const value of [
+      '',
+      '.',
+      '..',
+      'POST/SANDBOX',
+      'POST\\SANDBOX',
+      ' POST',
+    ])
+      expect(() => buckProjectFolder(value)).toThrow();
   });
   test('Publisher accepts native/logical media roots but reports the genuinely outside clip', () => {
     const scan = {

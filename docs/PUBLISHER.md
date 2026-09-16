@@ -1,5 +1,21 @@
 # Publisher: sequence preview and test export
 
+## Current selection behavior — 2026-09-15
+
+The temporary render mapping uses `/buck/work/current/{Project}/Production/edits/{Edit}/{Task}/ppro/render/{Edit}_{Task}_v###/{Edit}_{Task}_v###.{ext}`. The panel converts the legacy template's structural `Production/shots` category to `Production/edits` and removes the Sequence directory before scanning versions or opening output folders. Other tokens and the platform's mount prefix are retained.
+
+Production is read-only from `BUCK_PROJECT`; its key comes from `BUCK_PROJECT_ID` (also accepts `BUCK5_PROJECT_ID`). Missing launch metadata blocks Publisher context selection with a relaunch message. The source workfile cannot override the launch production.
+
+The BUCK seq. dropdown has been removed. Publisher no longer loads or validates Aquarium sequences. The Premiere Timeline dropdown still selects the native sequence to export. Edit replaces Shot and lists project-level Edits using `POST /advanced/traverse/{projectId}` with `# -($Child, 2)> item.type == 'Edit' VIEW item`. Tasks load from the selected Edit using the existing Desktop helper query `# -()> 0,0 $Task VIEW item`. Changing Edit clears Task and any resolved output. Refresh reloads the lists and retains only selections that still exist.
+
+Before export/preview, validation checks that the Edit belongs to the launch production and that the Task belongs to the Edit. Desktop receives a real `edit` context entry. Until an Edit render template is available, `dcc_shot_movie_render` receives the Edit name in its legacy `shot` token and `Edit_Task` in `output`. The legacy formatter receives a fixed `sequence: 'edits'` compatibility token, whose directory is removed from the resolved path; it never requires a selected Aquarium sequence. The panel keeps the API-derived render location and sets the final parent folder and filename to `Edit_Task_v###/Edit_Task_v###.{ext}`. Naming uses underscores and a zero-padded version (minimum three digits); the Premiere timeline name is not used. The adjacent OTIO shares the video basename. Characters invalid in cross-platform filenames are replaced with underscores. Open/Save retains its existing Shot mapping.
+
+The media root defaults to `/buck/work/current/{BUCK_PROJECT}` on macOS/Linux and `\\buck\work\current\{BUCK_PROJECT}` on Windows. Only existing folders are opened automatically; the media-root picker remains available if access fails. No recurring API/bridge polling is introduced.
+
+Validation: mocked API tests cover project scoping, Edit/task queries, invalid and empty lists, context validation, template compatibility, and bridge Edit identity. Native environment/SDK ABI tests cover the project-ID alias. Real Edit data and selection should be checked in Premiere after reloading the Hybrid plugin.
+
+The dated notes below retain the earlier implementation history; the selection behavior above supersedes their Shot-selection instructions.
+
 **Batch update:** The user confirmed successful single-sequence rehearsal publishing. [Premiere rehearsal](PUBLISHER_REHEARSAL.md#multiple-sequences) now supports a searchable selection of sequences, one project save per Publish attempt, separate Desktop groups and per-sequence MOV/OTIO/queue state. Native batch acceptance remains to be performed; Aquarium steps remain explicitly skipped.
 
 **2026-09-14:** A separate [Premiere rehearsal](PUBLISHER_REHEARSAL.md) now implements Desktop-driven media-path checks, local OTIO export, and MOV submission to Media Encoder without Shot/Edit context. Aquarium steps explicitly return skipped in that test mode. The production workflow and full dependency coverage remain pending; the original preview described below is retained.
@@ -57,10 +73,10 @@ Implementation consequences:
 
 1. Connect to BUCK5 Desktop and find **Publisher · export preview** below Workfiles.
 2. Use **Refresh sequences** and select a Premiere **Timeline**. The active timeline is preselected. Sequence identity uses its GUID, not its name.
-3. Confirm **Production → BUCK seq. → Shot → Task**. A recognized workfile prepopulates this context; otherwise select it explicitly. BUCK sequence here is the Aquarium hierarchy, separate from the Premiere timeline.
+3. Confirm the launch **Production**, then select **Edit → Task**. BUCK sequence here is the Aquarium hierarchy, separate from the Premiere timeline.
 4. Choose **Full sequence** or **Sequence In / Out**. Set both In/Out points in Premiere first when using that range, then refresh. Unset, reversed, empty, or out-of-bounds ranges are rejected. Dimensions, frame rate, frame count, and duration describe the source; the `.epr` preset determines encoded output settings.
-5. **Choose preset** selects an Adobe `.epr` file. Use an existing single-file video preset for the first acceptance test. **Choose test folder** grants an output folder directly through UXP, avoiding the logical-versus-mounted path problem from workfile creation.
-6. Click **Test export**. It calls Premiere's immediate encoder with the selected sequence, preset, range, and a unique filename. Review the resulting video and confirm its duration/audio before proceeding toward publishing. Cancel an active render through Premiere.
+5. **Choose preset** selects an Adobe `.epr` file. Use an existing single-file video preset for the first acceptance test. Click **Resolve output path** to call `POST /templates/format` with the project, BUCK sequence, Shot, task, Premiere sequence name, software, network share, extension and wildcard version. The panel scans the formatted parent folder, chooses the next numeric version, formats the concrete path, and grants its destination folder through UXP. **Choose test folder** remains available for local rehearsal when a manual destination is needed.
+6. Click **Test export**. It calls Premiere's immediate encoder with the selected sequence, preset, range, and the exact BUCK5-formatted filename/version. Review the resulting video and confirm its duration/audio before proceeding toward publishing. Cancel an active render through Premiere.
 7. **Inspect in Desktop** opens the real Publisher window with the selected sequence and settings. Select its **Validate selection** action. The normal Desktop Publish/Retry flow is intentionally unable to save or register anything in this increment; the panel explains that test export happens in Premiere.
 
 The plugin does not choose an export codec on your behalf, infer Shot context from a timeline name, save the current project automatically, or modify In/Out points. Workfile saving remains the explicit Open/Save workflow. Preset and test-folder choices last for this connected panel session and must be picked again after reloading.
@@ -116,6 +132,8 @@ Interpret the filename's `v001` as an example of the same `{version}` used in it
 {project}/edits/{edit}/{task}/ppro/{task}/publish/{edit}_{task}_{version}/{edit}_{task}_{version}.{ext}
 ```
 Here `{version}` includes the `v` prefix (proposed format `v001`), and `{ext}` is `mov` or `otio`, preserving the mandatory sidecar beside every sequence video export. This adds a destination pattern; it does not yet define whether rendering goes directly into `publish` or whether files are promoted from `render`. No copy, move, or separate version-allocation behavior is implied.
+
+For Edit render discovery, version folders are matched against `{Edit}_{Task}_v*`. The final parent folder and filename use `{Edit}_{Task}_v###` with a concrete version; no wildcard is written to disk.
 
 Preserve both `{task}` directory segments. Video (`mov`) and OTIO (`otio`) must share their destination directory and basename. Premiere workfiles use `.prproj`; the user's `.ppro` description refers to these project files.
 

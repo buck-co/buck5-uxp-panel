@@ -1,0 +1,14 @@
+{
+  "projects_root": "{network_share}/work/current",
+  "project_root": "{@projects_root}/{project}",
+  "production_root": "{@project_root}/Production",
+  "edits_root": "{@production_root}/edits",
+  "edit_root": "{@edits_root}/{edit}",
+  "edit_task_root": "{@edit_root}/{task}",
+  "ppro_edit_root": "{@edit_task_root}/ppro",
+  "ppro_edit_output_name": "{edit}_{task}_v{version}",
+  "ppro_edit_filename": "{@ppro_edit_output_name}.{extension}",
+  "ppro_edit_workfile": "{@ppro_edit_root}/work/{@ppro_edit_filename}",
+  "ppro_edit_render": "{@ppro_edit_root}/render/{@ppro_edit_output_name}/{@ppro_edit_filename}",
+  "ppro_edit_publish": "{@ppro_edit_root}/publish/{@ppro_edit_output_name}/{@ppro_edit_filename}"
+}

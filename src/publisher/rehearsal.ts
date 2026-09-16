@@ -6,6 +6,7 @@ import {
   type DependencyScan,
   dependencyCoverage,
 } from './dependencies';
+import { pausePublisherStep } from './development';
 import { exportFilename, validateHostPlan } from './model';
 import { publisherOperation } from './operation';
 import type {
@@ -78,6 +79,20 @@ const steps: {
       'Submit only after local OTIO verification. Queue acceptance does not prove render completion.',
   },
   {
+    key: 'preview',
+    title: 'Make preview MP4',
+    phase: 'publishing',
+    description:
+      'Queue the same full timeline with BUCK_H264_10Mbps.epr. Does not wait for the MOV render. Queue acceptance is not render completion.',
+  },
+  {
+    key: 'uploadPreview',
+    title: 'Upload preview file to Aquarium',
+    phase: 'publishing',
+    description:
+      'Pending: upload the completed MP4 as a Media child of the same Version as the OTIO.',
+  },
+  {
     key: 'finish',
     title: 'Report local rehearsal result',
     phase: 'finalizing',
@@ -101,10 +116,20 @@ export function attachRehearsal(
     ...input,
     project: { ...input.project },
     sequence: { ...input.sequence },
+    context: input.context
+      ? {
+          project: { ...input.context.project },
+          edit: { ...input.context.edit },
+          task: { ...input.context.task },
+        }
+      : undefined,
   };
   const runId = `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
   const id = `premiere-rehearsal:${plan.project.id}:${plan.sequence.id}:${runId}`;
   const results: Record<string, Result> = {};
+  let previewAttempted = false,
+    previewQueued = false;
+  let previewName = '';
   let saved = false,
     videoName = '',
     otioName = '',
@@ -166,15 +191,35 @@ export function attachRehearsal(
       throw new Error('Preset is empty or unavailable.');
     if ((await host.extension(plan)).replace(/^\./, '').toLowerCase() !== 'mov')
       throw new Error('Choose a MOV export preset for this rehearsal.');
+    if (
+      plan.previewPresetPath &&
+      (await host.extension({ ...plan, presetPath: plan.previewPresetPath }))
+        .replace(/^\./, '')
+        .toLowerCase() !== 'mp4'
+    )
+      throw new Error(
+        'The preview preset must produce MP4. Keep the MOV preset separate.',
+      );
     if (!videoName) {
-      videoName = exportFilename(plan, 'mov', runId);
+      videoName = plan.outputPath
+        ? (plan.outputPath.replace(/\\/g, '/').split('/').pop() ?? '')
+        : exportFilename(plan, 'mov', runId);
+      if (!videoName || !/\.mov$/i.test(videoName))
+        throw new Error('BUCK5 returned an output path that is not a MOV.');
       otioName = videoName.replace(/\.mov$/, '.otio');
+      previewName = videoName.replace(/\.mov$/i, '.mp4');
     }
     const entries = await folder.getEntries();
     if (!queueAttempted && entries.some((file) => file.name === videoName))
       throw new Error(`Video destination exists: ${path(videoName)}`);
     if (!otioAttempted && entries.some((file) => file.name === otioName))
       throw new Error(`OTIO destination exists: ${path(otioName)}`);
+    if (
+      plan.previewPresetPath &&
+      !previewAttempted &&
+      entries.some((file) => file.name === previewName)
+    )
+      throw new Error(`MP4 destination exists: ${path(previewName)}`);
     open();
     destinationPassed = true;
     return success(`MOV: ${path(videoName)}\nOTIO: ${path(otioName)}`);
@@ -209,11 +254,17 @@ export function attachRehearsal(
       return skipped('Rehearsal: no Aquarium Version created.');
     if (key === 'upload')
       return skipped('Rehearsal: OTIO remains local; no Aquarium upload.');
+    if (key === 'uploadPreview')
+      return skipped(
+        'Preview upload is not implemented: a verified MP4 and Version/media upload contract are required.',
+      );
     if (key === 'finish') {
       if (!queued)
-        throw new Error('Media Encoder submission has not been confirmed.');
+        return skipped(
+          'Media Encoder submission was not confirmed; no completed video publish is reported.',
+        );
       return success(
-        `Local test queued: ${path(videoName)}. OTIO: ${path(otioName)}. Check Media Encoder for completion. Aquarium steps were skipped.`,
+        `Local test queued: ${path(videoName)}. OTIO: ${path(otioName)}. MP4: ${previewQueued ? `${path(previewName)} queued` : 'not queued'}. Check Media Encoder for completion. Aquarium uploads were skipped.`,
       );
     }
     if (!saved)
@@ -222,6 +273,44 @@ export function attachRehearsal(
       );
     if (!dependenciesPassed || !destinationPassed)
       throw new Error('Run all validations before export.');
+    if (key === 'preview') {
+      if (!plan.previewPresetPath)
+        return skipped(
+          'No MP4 preview preset captured in this session. Reopen Publisher.',
+        );
+      if (previewQueued)
+        return success(
+          `MP4 already queued: ${path(previewName)}. No duplicate submitted.`,
+        );
+      if (previewAttempted)
+        throw new Error(
+          'MP4 submission outcome is uncertain. Inspect Media Encoder before reopening Publisher; automatic retry is disabled.',
+        );
+      if (!otioVerified)
+        throw new Error('Export and verify OTIO before preview submission.');
+      await dependencies();
+      await verifyOtio();
+      await destinations();
+      open();
+      previewAttempted = true;
+      if (
+        !(await host.queue(
+          {
+            ...plan,
+            presetPath: plan.previewPresetPath,
+            outputPath: path(previewName),
+          },
+          path(previewName),
+        ))
+      )
+        throw new Error(
+          'Premiere did not confirm MP4 submission. Check Media Encoder before retrying.',
+        );
+      previewQueued = true;
+      return success(
+        `MP4 accepted by Media Encoder: ${path(previewName)}. Rendering is not yet verified.`,
+      );
+    }
     if (key === 'otio') {
       if (otioVerified) {
         await verifyOtio();
@@ -274,16 +363,27 @@ export function attachRehearsal(
   session.handle('configuration', () => ({
     title: 'Premiere rehearsal · local files only',
     description:
-      'Validate checks media paths. Publish saves the current Premiere project, exports a local OTIO, and submits MOV to Media Encoder. Aquarium steps are skipped. Full sequence only; deeper dependency coverage remains pending.',
+      'Validate checks media paths. Publish saves the project, exports OTIO, and queues independent MOV and MP4 timeline exports. Aquarium uploads are skipped. Full sequence only.',
     features: { comments: false, thumbnails: false },
   }));
   session.handle('context', () => ({
     host: 'premierepro',
     full_path: '',
     source_path: plan.project.path,
-    workfileContext: {},
-    project: '',
-    project_id: '',
+    workfileContext: plan.context
+      ? Object.fromEntries(
+          Object.entries(plan.context).map(([key, entity]) => [
+            key,
+            {
+              _key: entity.id,
+              type: entity.type,
+              data: { name: entity.name },
+            },
+          ]),
+        )
+      : {},
+    project: plan.context?.project.name ?? '',
+    project_id: plan.context?.project.id ?? '',
     rehearsal: true,
   }));
   session.handle('has_filename', async () => {
@@ -309,6 +409,29 @@ export function attachRehearsal(
   });
   session.handle('publish_items', () => {
     open();
+    const item = (key: string) => {
+      const step = steps.find((step) => step.key === key);
+      if (!step) throw new Error(`Unknown Publisher step: ${key}`);
+      return {
+        id: `${id}:${step.key}`,
+        title:
+          step.key === 'register'
+            ? 'Create Aquarium Version'
+            : step.key === 'upload'
+              ? 'Upload OTIO to Aquarium'
+              : step.title,
+        label: ['register', 'upload', 'uploadPreview'].includes(key)
+          ? 'Pending integration · skipped in rehearsal'
+          : 'Local rehearsal',
+        description: step.description,
+        active: true,
+        isRoot: false,
+        hidden: false,
+        locked: step.phase === 'validating',
+        phases: [step.phase],
+        children: [],
+      };
+    };
     return {
       value: [
         {
@@ -321,18 +444,27 @@ export function attachRehearsal(
           hidden: false,
           locked: true,
           phases: [],
-          children: steps.map((step) => ({
-            id: `${id}:${step.key}`,
-            title: step.title,
-            label: 'Local rehearsal',
-            description: step.description,
-            active: true,
-            isRoot: false,
-            hidden: false,
-            locked: true,
-            phases: [step.phase],
-            children: [],
-          })),
+          children: [
+            ...['selection', 'dependencies', 'destination', 'otio', 'ame'].map(
+              item,
+            ),
+            {
+              id: `${id}:aquarium`,
+              title: 'Publish to Aquarium',
+              label: 'Local MP4 enabled · Aquarium uploads pending',
+              description:
+                'Preview exports the same timeline independently of MOV completion. Aquarium uploads remain pending; MP4 upload must wait for its own render completion.',
+              active: true,
+              isRoot: false,
+              hidden: false,
+              locked: false,
+              phases: [],
+              children: ['register', 'upload', 'preview', 'uploadPreview'].map(
+                item,
+              ),
+            },
+            item('finish'),
+          ],
         },
       ],
     };
@@ -359,7 +491,10 @@ export function attachRehearsal(
       );
       if (!step) throw new Error('Unknown rehearsal item or phase.');
       key = step.key;
-      result = await publisherOperation(() => execute(key));
+      result = await publisherOperation(async () => {
+        await pausePublisherStep(() => session.closed);
+        return execute(key);
+      });
     } catch (error) {
       result = {
         status: 'failed',
@@ -379,6 +514,9 @@ export function attachRehearsal(
           videoPath: videoName ? path(videoName) : null,
           otioPath: otioName ? path(otioName) : null,
           queued,
+          previewPath: previewName ? path(previewName) : null,
+          previewAttempted,
+          previewQueued,
           results: { ...results },
         },
       },

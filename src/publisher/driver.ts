@@ -1,4 +1,5 @@
 import type { BridgeSession } from '../connection/bridge';
+import { pausePublisherStep } from './development';
 import { rangeInfo, validatePlan } from './model';
 import type { ExportPlan, PublisherHost } from './types';
 export function attachPublisher(
@@ -19,7 +20,7 @@ export function attachPublisher(
   session.handle('context', () => ({
     host: 'premierepro',
     // Desktop auto-resolves full_path and overwrites workfileContext. This preview
-    // supplies the explicitly selected Shot/task; source_path retains the host file.
+    // supplies the explicitly selected Edit/task; source_path retains the host file.
     full_path: '',
     source_path: plan.project.path,
     workfileContext: Object.fromEntries(
@@ -43,8 +44,8 @@ export function attachPublisher(
         {
           id,
           title: plan.sequence.name,
-          label: `${plan.context.shot.name} / ${plan.context.task.name}`,
-          description: `${plan.sequence.width} × ${plan.sequence.height} · ${range.fps.toFixed(3)} fps · ${range.frames} frames\nPreset: ${plan.presetPath}\nTest folder: ${plan.outputFolder}`,
+          label: `${plan.context.edit.name} / ${plan.context.task.name}`,
+          description: `${plan.sequence.width} × ${plan.sequence.height} · ${range.fps.toFixed(3)} fps · ${range.frames} frames\nPreset: ${plan.presetPath}\nBUCK5 output: ${plan.outputPath ?? plan.outputFolder}`,
           active: true,
           isRoot: true,
           hidden: false,
@@ -61,7 +62,7 @@ export function attachPublisher(
     if (value?.item !== id || value.action !== 'validate')
       throw new Error('Unsupported Publisher action.');
     await validate();
-    report('Publisher selection and Shot/task context validated.');
+    report('Publisher selection and Edit/task context validated.');
     return { value: true };
   });
   session.handle('has_filename', () => ({ value: !!plan.project.path }));
@@ -86,6 +87,7 @@ export function attachPublisher(
         throw new Error(
           'Only selection validation is available. Export and publish registration are not run by this preview.',
         );
+      await pausePublisherStep(() => session.closed);
       await validate();
       return {
         context,

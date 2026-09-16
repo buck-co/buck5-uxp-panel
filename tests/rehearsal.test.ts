@@ -17,7 +17,11 @@ import type {
   PickedFile,
 } from '../src/publisher/types';
 
-function fixture(range: 'full' | 'in-out' = 'full') {
+function fixture(
+  range: 'full' | 'in-out' = 'full',
+  outputPath?: string,
+  previewPresetPath?: string,
+) {
   const plan: HostExportPlan = {
     project: {
       id: 'project',
@@ -36,7 +40,9 @@ function fixture(range: 'full' | 'in-out' = 'full') {
     },
     range,
     presetPath: '/preset.mov.epr',
+    previewPresetPath,
     outputFolder: '/test',
+    outputPath,
   };
   const files: PickedFile[] = [],
     calls: string[] = [],
@@ -60,7 +66,8 @@ function fixture(range: 'full' | 'in-out' = 'full') {
       activeSequenceId: null,
       sequences: [plan.sequence],
     }),
-    extension: async () => 'mov',
+    extension: async (value) =>
+      value.presetPath === previewPresetPath ? 'mp4' : 'mov',
     export: async () => {
       throw new Error('Immediate export must not be used.');
     },
@@ -152,12 +159,113 @@ function fixture(range: 'full' | 'in-out' = 'full') {
   };
 }
 describe('Desktop Publisher local rehearsal', () => {
+  test('queues independent MOV and MP4 timeline jobs without waiting for render completion', async () => {
+    const f = fixture(
+      'full',
+      '/test/Edit_Online_v003.mov',
+      '/presets/BUCK_H264_10Mbps.epr',
+    );
+    const jobs: { plan: HostExportPlan; path: string }[] = [];
+    f.host.queue = async (plan, path) => {
+      jobs.push({ plan, path });
+      return true;
+    };
+    await f.validate();
+    await f.request('save_file');
+    await f.step('otio');
+    expect((await f.step('ame')).result.status).toBe('success');
+    const reply = await f.step('preview');
+    expect(reply.result.status).toBe('success');
+    expect(jobs.map((job) => job.path)).toEqual([
+      '/test/Edit_Online_v003.mov',
+      '/test/Edit_Online_v003.mp4',
+    ]);
+    expect(jobs[1].plan.sequence).toEqual(jobs[0].plan.sequence);
+    expect(jobs[1].plan.range).toBe(jobs[0].plan.range);
+    expect(jobs[1].plan.presetPath).toBe('/presets/BUCK_H264_10Mbps.epr');
+    expect(jobs[0].plan.presetPath).toBe('/preset.mov.epr');
+    expect(reply.context.premiereRehearsal).toMatchObject({
+      queued: true,
+      previewQueued: true,
+    });
+    await f.step('ame');
+    await f.step('preview');
+    expect(jobs).toHaveLength(2);
+  });
+  test('uncertain MP4 submission preserves MOV status and is not submitted again', async () => {
+    const f = fixture(
+      'full',
+      '/test/Edit_v003.mov',
+      '/presets/BUCK_H264_10Mbps.epr',
+    );
+    await f.validate();
+    await f.request('save_file');
+    await f.step('otio');
+    await f.step('ame');
+    let attempts = 0;
+    f.host.queue = async () => {
+      attempts++;
+      throw new Error('Connection lost');
+    };
+    expect((await f.step('preview')).result.status).toBe('failed');
+    const retry = await f.step('preview');
+    expect(retry.result.status).toBe('failed');
+    expect(retry.context.premiereRehearsal).toMatchObject({
+      queued: true,
+      previewQueued: false,
+      previewAttempted: true,
+    });
+    expect(attempts).toBe(1);
+  });
+  test('existing MP4 blocks paired export validation before any submission', async () => {
+    const f = fixture(
+      'full',
+      '/test/Edit_v003.mov',
+      '/presets/BUCK_H264_10Mbps.epr',
+    );
+    f.files.push({
+      nativePath: '/test/Edit_v003.mp4',
+      name: 'Edit_v003.mp4',
+      getMetadata: async () => ({ size: 1 }),
+    });
+    expect(
+      (await f.step('destination', 'validating')).result.message,
+    ).toContain('MP4 destination exists');
+    expect(f.calls).toEqual([]);
+  });
+  test('uses the resolved Edit/task/version for both video and OTIO', async () => {
+    const f = fixture('full', '/test/Trailer_Previs_v013.mov');
+    await f.validate();
+    await f.request('save_file');
+    expect((await f.step('otio')).result.status).toBe('success');
+    expect((await f.step('ame')).result.status).toBe('success');
+    expect(f.calls).toEqual([
+      'save',
+      'otio:/test/Trailer_Previs_v013.otio',
+      'queue:/test/Trailer_Previs_v013.mov',
+    ]);
+  });
   test('executes actual phase payloads in order, skips Aquarium and keeps shared context', async () => {
     const f = fixture();
     const payload = (await f.request('publish_items')) as {
-      value: { children: { title: string }[] }[];
+      value: {
+        children: {
+          title: string;
+          phases: string[];
+          children: { title: string }[];
+        }[];
+      }[];
     };
-    expect(payload.value[0].children).toHaveLength(8);
+    expect(payload.value[0].children).toHaveLength(7);
+    const aquarium = payload.value[0].children[5];
+    expect(aquarium.title).toBe('Publish to Aquarium');
+    expect(aquarium.phases).toEqual([]);
+    expect(aquarium.children.map((item) => item.title)).toEqual([
+      'Create Aquarium Version',
+      'Upload OTIO to Aquarium',
+      'Make preview MP4',
+      'Upload preview file to Aquarium',
+    ]);
     await f.validate();
     expect(f.calls).toEqual([]);
     expect(await f.request('is_saved')).toEqual({ value: false });
@@ -166,14 +274,24 @@ describe('Desktop Publisher local rehearsal', () => {
       publishComment: 'preserved',
       anotherDriver: { flag: true },
     };
-    for (const key of ['register', 'otio', 'upload', 'ame', 'finish']) {
+    for (const key of [
+      'otio',
+      'ame',
+      'register',
+      'upload',
+      'preview',
+      'uploadPreview',
+      'finish',
+    ]) {
       const result = await f.step(
         key,
         key === 'finish' ? 'finalizing' : 'publishing',
         context,
       );
       expect(result.result.status).toBe(
-        ['register', 'upload'].includes(key) ? 'skipped' : 'success',
+        ['register', 'upload', 'preview', 'uploadPreview'].includes(key)
+          ? 'skipped'
+          : 'success',
       );
       context = result.context;
       expect(context.publishComment).toBe('preserved');

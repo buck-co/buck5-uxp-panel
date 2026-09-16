@@ -1,14 +1,12 @@
 import {
   type Client,
-  getProjects,
-  getProjectsByProjectIdPathByItemId,
-  getProjectsByProjectIdSequences,
-  getSequencesBySequenceIdShots,
-  getShotsByShotIdTasks,
-  postTemplatesResolve,
+  postAdvancedTraverseByKey,
+  postTemplatesFormat,
 } from '@buck5/uxp-client';
+import type { LaunchContext } from '../connection/launch-context';
 import { canonicalPath } from '../paths';
-import type { Entity, ShotContext } from './types';
+import { localTemplatesEnabled } from '../templates/local';
+import type { EditContext, Entity } from './types';
 
 function entity(value: unknown): Entity {
   const v = value as {
@@ -25,58 +23,144 @@ function entity(value: unknown): Entity {
     throw new Error('BUCK5 returned incomplete context data.');
   return { id: String(v._key), name: v.data.name, type: v.type };
 }
+function traverseEntities(value: unknown, type: string): Entity[] {
+  if (!Array.isArray(value))
+    throw new Error(`BUCK5 returned an invalid ${type} list.`);
+  const items = value.map(entity);
+  if (items.some((item) => item.type !== type))
+    throw new Error(`BUCK5 returned an unexpected item in the ${type} list.`);
+  return items;
+}
+
+function renderToken(value: string) {
+  const token = Array.from(value.trim())
+    .map((char) =>
+      char.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(char) ? '_' : char,
+    )
+    .join('')
+    .replace(/[. ]+$/, '');
+  if (!token || token === '.' || token === '..')
+    throw new Error(
+      'The Edit and Task must have valid names for an output file.',
+    );
+  return token;
+}
+
 export const contextApi = {
-  async projects(client: Client) {
-    return (await getProjects({ client })).data.map(entity);
+  launchProject(context: LaunchContext | null): Entity {
+    if (!context?.projectName || !context.projectId)
+      throw new Error(
+        'Launch Premiere from BUCK5 with BUCK_PROJECT and BUCK_PROJECT_ID (or BUCK5_PROJECT_ID) to select a publishing production.',
+      );
+    return {
+      id: context.projectId,
+      name: context.projectName,
+      type: 'Project',
+    };
   },
-  async sequences(client: Client, project: string) {
-    return (
-      await getProjectsByProjectIdSequences({
-        client,
-        path: { project_id: project },
-      })
-    ).data.map(entity);
-  },
-  async shots(client: Client, sequence: string) {
-    return (
-      await getSequencesBySequenceIdShots({
-        client,
-        path: { sequence_id: sequence },
-      })
-    ).data.map(entity);
-  },
-  async tasks(client: Client, shot: string) {
-    return (
-      await getShotsByShotIdTasks({ client, path: { shot_id: shot } })
-    ).data.map(entity);
-  },
-  async validate(client: Client, context: ShotContext) {
-    const { data } = await getProjectsByProjectIdPathByItemId({
+  async edits(client: Client, project: string) {
+    const { data } = await postAdvancedTraverseByKey({
       client,
-      path: { project_id: context.project.id, item_id: context.task.id },
+      path: { key: project },
+      body: { query: "# -($Child, 2)> item.type == 'Edit' VIEW item" },
     });
-    const path = data.map(entity);
-    for (const key of ['project', 'sequence', 'shot', 'task'] as const) {
-      const match = path.find((item) => item.type.toLowerCase() === key);
-      if (!match || match.id !== context[key].id)
-        throw new Error(
-          'The selected task does not belong to this production and Shot. Refresh context.',
-        );
-    }
+    return traverseEntities(data, 'Edit');
+  },
+  async tasks(client: Client, edit: string) {
+    const { data } = await postAdvancedTraverseByKey({
+      client,
+      path: { key: edit },
+      body: { query: '# -()> 0,0 $Task VIEW item' },
+    });
+    return traverseEntities(data, 'Task');
+  },
+  async validate(client: Client, context: EditContext) {
+    const edits = await this.edits(client, context.project.id);
+    if (!edits.some((item) => item.id === context.edit.id))
+      throw new Error(
+        'The selected Edit does not belong to this production. Refresh context.',
+      );
+    const tasks = await this.tasks(client, context.edit.id);
+    if (!tasks.some((item) => item.id === context.task.id))
+      throw new Error(
+        'The selected task does not belong to this Edit. Refresh context.',
+      );
     return context;
   },
-  async resolve(client: Client, path: string): Promise<ShotContext> {
-    const { data } = await postTemplatesResolve({
+  /** Format a render path using the temporary Shot template mapping. */
+  async formatRenderPath(
+    client: Client,
+    context: EditContext,
+    extension: string,
+    version: string,
+  ) {
+    const ext = extension.replace(/^\./, '').toLowerCase();
+    if (!/^[a-z0-9]+$/.test(ext)) throw new Error('Invalid render extension.');
+    if (
+      version !== '*' &&
+      (!/^\d+$/.test(version) ||
+        Number(version) < 1 ||
+        !Number.isSafeInteger(Number(version)))
+    )
+      throw new Error('Invalid render version.');
+    const output = `${renderToken(context.edit.name)}_${renderToken(context.task.name)}`;
+    if (localTemplatesEnabled) {
+      const { data } = await postTemplatesFormat({
+        client,
+        body: {
+          templateName: 'ppro_edit_render',
+          data: {
+            project: context.project.name,
+            edit: context.edit.name,
+            task: context.task.name,
+            network_share: 'buck',
+            version,
+            extension: ext,
+          },
+        },
+      });
+      return canonicalPath(data.output);
+    }
+    const stem = `${output}_v${version === '*' ? '*' : version.padStart(3, '0')}`;
+    const { data } = await postTemplatesFormat({
       client,
-      body: { inputPath: canonicalPath(path) },
+      body: {
+        templateName: 'dcc_shot_movie_render',
+        data: {
+          project: context.project.name,
+          software: 'ppro',
+          // Temporary compatibility with the existing render template only.
+          shot: context.edit.name,
+          task: context.task.name,
+          // The legacy Shot template still requires this token. Its directory
+          // is removed below; it is not an Aquarium sequence selection.
+          sequence: 'edits',
+          output,
+          extension: ext,
+          network_share: 'buck',
+          version,
+        },
+      },
     });
-    const output = data.output;
-    const context = {
-      project: entity(output.project),
-      sequence: entity(output.sequence),
-      shot: entity(output.shot),
-      task: entity(output.task),
-    };
-    return this.validate(client, context);
+    if (!data.output || typeof data.output !== 'string')
+      throw new Error('BUCK5 returned an empty render output path.');
+    // Adapt the temporary Shot template's category and final names for Edits,
+    // removing its Sequence directory from the Edit render hierarchy.
+    // Match the structural slot, so a project/sequence/Edit named "shots"
+    // keeps its name. Native mount prefixes are preserved by canonicalPath.
+    const parts = canonicalPath(data.output).split('/');
+    if (parts.length < 4 || !parts.at(-1)?.endsWith(`.${ext}`))
+      throw new Error('BUCK5 returned an invalid render template path.');
+    const category = parts.length - 8;
+    if (
+      parts[category - 1] === 'Production' &&
+      ['shots', 'edits'].includes(parts[category]) &&
+      parts.at(-4) === 'ppro' &&
+      parts.at(-3) === 'render'
+    ) {
+      parts[category] = 'edits';
+      parts.splice(category + 1, 1);
+    }
+    return [...parts.slice(0, -2), stem, `${stem}.${ext}`].join('/');
   },
 };

@@ -14,6 +14,7 @@
     "types": ["bun", "vite/client"],
     "baseUrl": ".",
     "paths": {
+      "@launch-environment": ["src/connection/native-environment.ts"],
       "@rehearsal-host": ["src/publisher/rehearsal-native.ts"],
       "@workfile-host": ["src/workfiles/premiere.ts"],
       "@workfile-access": ["src/workfiles/access.ts"],

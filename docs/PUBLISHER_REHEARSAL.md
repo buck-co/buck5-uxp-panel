@@ -1,5 +1,17 @@
 # Premiere Publisher rehearsal
 
+## Development pacing and step selection
+
+`bun run dev` and `bun run dev:hybrid` pause one second before each Publisher step. Restart the watcher after changing this build setting, then reload the plugin in UXP Developer Tools and reopen Publisher:
+
+```sh
+BUCK5_PUBLISHER_STEP_DELAY_MS=2000 bun run dev:hybrid
+```
+
+Set the delay to `0` to disable it; the supported range is 0–10000 milliseconds. Regular non-watch hybrid and production builds have no artificial delay. Closing Publisher during a pause prevents that step from executing. Batch steps use the same pacing.
+
+Publisher's step checkboxes can disable publishing and final reporting steps. Validation prerequisites stay locked. For an OTIO-only rehearsal, disable Media Encoder submission. If OTIO export is disabled while Media Encoder is enabled, submission fails unless this session already has a verified OTIO. The final report is skipped when no queue submission was confirmed. Aquarium placeholder steps remain skipped even when selected. This does not enable file overwrites; existing collision and retry protections remain active.
+
 This increment exercises the existing Desktop Publisher with real Premiere-side validation, OTIO export, and Media Encoder submission. It is a local test workflow. Aquarium Version creation and OTIO upload are explicitly skipped while their Desktop contracts are pending. It does not use Shot/Edit context or allocate production versions.
 
 The user confirmed on 2026-09-14 that the single-sequence test passed and Publisher completed successfully. The workflow now also accepts a selection of sequences from the same Premiere project; native batch acceptance is the next test.

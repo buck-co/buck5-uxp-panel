@@ -26,11 +26,20 @@ export async function testExport(
       throw new Error('The selected preset is empty or unavailable.');
     validatePlan(plan, await host.inspect());
     const extension = await host.extension(plan);
-    const name = exportFilename(
-      plan,
-      extension,
-      `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    );
+    const name = plan.outputPath
+      ? (plan.outputPath.replace(/\\/g, '/').split('/').pop() ?? '')
+      : exportFilename(
+          plan,
+          extension,
+          `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        );
+    if (
+      !name ||
+      !new RegExp(`\\.${extension.replace(/^\./, '')}$`, 'i').test(name)
+    )
+      throw new Error(
+        'BUCK5 returned an output path with an unexpected extension.',
+      );
     if ((await folder.getEntries()).some((file) => file.name === name))
       throw new Error(
         'Export destination already exists. Try again with a new filename.',

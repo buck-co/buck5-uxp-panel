@@ -5,12 +5,21 @@ import {
   DesktopConnection,
 } from '../connection/controller';
 import { validateEndpoints } from '../connection/endpoints';
+import type {
+  LaunchContext,
+  StartupSettings,
+} from '../connection/launch-context';
 import Publisher from './Publisher';
 import Workfiles from './Workfiles';
 
 export default function ConnectionCard() {
   const [apiUrl, setApiUrl] = createSignal('');
   const [bridgeUrl, setBridgeUrl] = createSignal('');
+  const [launchContext, setLaunchContext] = createSignal<LaunchContext | null>(
+    null,
+  );
+  const [source, setSource] = createSignal<StartupSettings['source']>('manual');
+  const [startupWarning, setStartupWarning] = createSignal('');
   const [state, setState] = createSignal<ConnectionState>({
     phase: 'disconnected',
     message: 'Connect to BUCK5 Desktop.',
@@ -35,12 +44,17 @@ export default function ConnectionCard() {
   onMount(() => {
     const current = revision;
     void settings
-      .load()
+      .startup()
       .then((value) => {
-        if (disposed || current !== revision || !value) return;
-        setApiUrl(value.apiUrl);
-        setBridgeUrl(value.bridgeUrl);
-        void connection.connect(value).catch(showError);
+        if (disposed || current !== revision) return;
+        setLaunchContext(value.context);
+        setSource(value.source);
+        setStartupWarning(value.warning ?? '');
+        if (value.endpoints) {
+          setApiUrl(value.endpoints.apiUrl);
+          setBridgeUrl(value.endpoints.bridgeUrl);
+          void connection.connect(value.endpoints).catch(showError);
+        }
       })
       .catch(showError);
   });
@@ -59,6 +73,7 @@ export default function ConnectionCard() {
         bridgeUrl: bridgeUrl(),
       });
       await settings.save(value);
+      if (!disposed && current === revision) setSource('manual');
       if (!disposed && current === revision) await connection.connect(value);
     } catch (cause) {
       showError(cause);
@@ -97,6 +112,26 @@ export default function ConnectionCard() {
   return (
     <div class="tool-card connection-card">
       <div class="card-heading">BUCK5 Desktop</div>
+      <Show when={source() === 'environment'}>
+        <p class="connection-message">
+          Connection from Premiere’s BUCK5 launch.
+        </p>
+      </Show>
+      <Show when={launchContext()}>
+        {(context) => (
+          <p class="connection-message">
+            Launch production: {context().projectName ?? 'Unspecified'}
+            {context().projectId ? ` (${context().projectId})` : ''}
+            {' · Software: '}
+            {context().softwareId ?? 'Unspecified'}
+          </p>
+        )}
+      </Show>
+      <Show when={startupWarning()}>
+        <p class="error" role="alert">
+          {startupWarning()}
+        </p>
+      </Show>
       <label class="field-row">
         <span class="field-label">API</span>
         <input
@@ -177,8 +212,8 @@ export default function ConnectionCard() {
         </button>
       </div>
       <Show when={state().phase === 'connected'}>
-        <Workfiles connection={connection} />
-        <Publisher connection={connection} />
+        <Workfiles connection={connection} launchContext={launchContext()} />
+        <Publisher connection={connection} launchContext={launchContext()} />
         <div class="action-row">
           <button
             type="button"

@@ -12,8 +12,11 @@ export const publisherHost: PublisherHost = {
   export: unavailable,
 };
 export const publisherFiles: PublisherFiles = {
+  projectFolder: unavailable,
   pickPreset: unavailable,
+  listPresets: unavailable,
   pickFolder: unavailable,
+  resolveFolder: unavailable,
 };
 
 export const rehearsalHost: RehearsalHost = {

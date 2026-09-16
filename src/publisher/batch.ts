@@ -73,7 +73,7 @@ export function attachRehearsalBatch(
   session.handle('configuration', () => ({
     title: `Premiere rehearsal · ${entries.length} sequence(s) · local files only`,
     description:
-      'Validate checks every selected sequence. Publish saves the project once, then exports one OTIO and queues one MOV per sequence. Aquarium steps are skipped. A failure stops later exports; already queued jobs remain in Media Encoder.',
+      'Validate checks every selected sequence. Publish saves the project once, then exports OTIO and queues independent MOV and MP4 exports per sequence. Aquarium uploads are skipped. A failure stops later exports; already queued jobs remain in Media Encoder.',
     features: { comments: false, thumbnails: false },
   }));
   session.handle('context', () =>

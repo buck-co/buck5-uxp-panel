@@ -4,20 +4,23 @@ import { rehearsalHost } from '@rehearsal-host';
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import type { BridgeSession } from '../connection/bridge';
 import type { DesktopConnection } from '../connection/controller';
+import type { LaunchContext } from '../connection/launch-context';
 import { canonicalPath } from '../paths';
+import { previewPresetName } from '../publisher/aquarium';
 import { attachRehearsalBatch } from '../publisher/batch';
 import { contextApi } from '../publisher/context';
 import { attachPublisher } from '../publisher/driver';
 import { testExport } from '../publisher/exporter';
 import { rangeInfo, validatePlan } from '../publisher/model';
+import { type RenderOutput, resolveRenderOutput } from '../publisher/output';
 import type {
+  EditContext,
   Entity,
   ExportFolder,
   ExportPlan,
   ExportRange,
   HostExportPlan,
   PickedFile,
-  ShotContext,
   SourceProject,
 } from '../publisher/types';
 import SequenceSelection from './SequenceSelection';
@@ -52,17 +55,22 @@ function Choice(props: {
     </label>
   );
 }
-export default function Publisher(props: { connection: DesktopConnection }) {
+export default function Publisher(props: {
+  connection: DesktopConnection;
+  launchContext: LaunchContext | null;
+}) {
   const [source, setSource] = createSignal<SourceProject | null>(null),
     [sequenceId, setSequenceId] = createSignal('');
-  const [projects, setProjects] = createSignal<Entity[]>([]),
-    [sequences, setSequences] = createSignal<Entity[]>([]),
-    [shots, setShots] = createSignal<Entity[]>([]),
+  const [edits, setEdits] = createSignal<Entity[]>([]),
     [tasks, setTasks] = createSignal<Entity[]>([]);
-  const [context, setContext] = createSignal<Partial<ShotContext>>({}),
+  const [context, setContext] = createSignal<Partial<EditContext>>({}),
     [range, setRange] = createSignal<ExportRange>('full');
   const [preset, setPreset] = createSignal<PickedFile | null>(null),
     [folder, setFolder] = createSignal<ExportFolder | null>(null);
+  const [presets, setPresets] = createSignal<PickedFile[]>([]);
+  const [renderOutput, setRenderOutput] = createSignal<RenderOutput | null>(
+    null,
+  );
   const [dependencyRoot, setDependencyRoot] = createSignal<ExportFolder | null>(
     null,
   );
@@ -107,10 +115,12 @@ export default function Publisher(props: { connection: DesktopConnection }) {
   }
   async function refresh() {
     await run(async () => {
-      const [project, list] = await Promise.all([
-        publisherHost.inspect(),
-        contextApi.projects(client()),
-      ]);
+      const oldContext = context();
+      setContext({});
+      setRenderOutput(null);
+      setEdits([]);
+      setTasks([]);
+      const project = await publisherHost.inspect();
       if (disposed) return;
       const old = source();
       if (project?.id !== old?.id) {
@@ -118,117 +128,159 @@ export default function Publisher(props: { connection: DesktopConnection }) {
         setSelectedIds([]);
       }
       setSource(project);
-      setProjects(list);
-      setContext({});
-      setSequences([]);
-      setShots([]);
-      setTasks([]);
       setSequenceId(
         project?.id === old?.id &&
           project?.sequences.some((s) => s.id === sequenceId())
           ? sequenceId()
           : (project?.activeSequenceId ?? project?.sequences[0]?.id ?? ''),
       );
-      if (!project) {
-        report('Open a Premiere project, then refresh sequences.');
-        return;
+      const production = contextApi.launchProject(props.launchContext);
+      setContext({ project: production });
+      const editList = await contextApi.edits(client(), production.id);
+      if (disposed) return;
+      setEdits(editList);
+      const sameProduction = oldContext.project?.id === production.id;
+      const selectedEdit = sameProduction
+        ? editList.find((item) => item.id === oldContext.edit?.id)
+        : undefined;
+      setContext({
+        project: production,
+        edit: selectedEdit,
+      });
+      if (selectedEdit) {
+        const taskList = await contextApi.tasks(client(), selectedEdit.id);
+        if (disposed) return;
+        setTasks(taskList);
+        setContext((value) => ({
+          ...value,
+          task: taskList.find((item) => item.id === oldContext.task?.id),
+        }));
       }
-      if (!project.path)
-        report('Save this project as a BUCK workfile before exporting.');
-      if (project.path) {
-        try {
-          const resolved = await contextApi.resolve(client(), project.path);
-          if (disposed) return;
-          setContext(resolved);
-          const [sequenceList, shotList, taskList] = await Promise.all([
-            contextApi.sequences(client(), resolved.project.id),
-            contextApi.shots(client(), resolved.sequence.id),
-            contextApi.tasks(client(), resolved.shot.id),
-          ]);
-          if (disposed) return;
-          setSequences(sequenceList);
-          setShots(shotList);
-          setTasks(taskList);
-          report('Shot/task resolved from the current workfile.');
-        } catch {
-          report('Choose the BUCK production, sequence, Shot and task below.');
-        }
-      }
+      report(
+        !project
+          ? 'Open a Premiere project, then refresh sequences.'
+          : !editList.length
+            ? 'No Edits are available in this production.'
+            : 'Choose an Edit and task.',
+      );
     });
   }
   onMount(() => {
     void refresh();
+    const production = props.launchContext?.projectName;
+    if (production) {
+      void publisherFiles
+        .projectFolder(production)
+        .then((folder) => {
+          if (!disposed) setDependencyRoot((current) => current ?? folder);
+        })
+        .catch(() => {
+          if (!disposed)
+            setError(
+              'The production folder is unavailable. Mount the BUCK server or use Choose media root.',
+            );
+        });
+    }
+    void publisherFiles
+      .listPresets()
+      .then((list) => {
+        if (!disposed) {
+          setPresets(list);
+          if (!preset() && list.length === 1) setPreset(list[0]);
+        }
+      })
+      .catch(() => {
+        // The shared folder may be unavailable; the explicit picker remains available.
+      });
   });
-  async function choose(
-    level: 'project' | 'sequence' | 'shot' | 'task',
-    id: string,
-  ) {
+  async function choose(level: 'edit' | 'task', id: string) {
     await run(async () => {
-      const list = {
-          project: projects(),
-          sequence: sequences(),
-          shot: shots(),
-          task: tasks(),
-        }[level],
-        entity = list.find((item) => item.id === id),
-        old = context();
-      if (level === 'project') {
-        setContext(entity ? { project: entity } : {});
-        setSequences([]);
-        setShots([]);
-        setTasks([]);
-        if (entity) {
-          const list = await contextApi.sequences(client(), id);
-          if (!disposed) setSequences(list);
-        }
-      }
-      if (level === 'sequence') {
-        setContext({ project: old.project, sequence: entity });
-        setShots([]);
-        setTasks([]);
-        if (entity) {
-          const list = await contextApi.shots(client(), id);
-          if (!disposed) setShots(list);
-        }
-      }
-      if (level === 'shot') {
+      const list = { edit: edits(), task: tasks() }[level];
+      const entity = list.find((item) => item.id === id);
+      const old = context();
+      setRenderOutput(null);
+      if (level === 'edit') {
         setContext({
           project: old.project,
-          sequence: old.sequence,
-          shot: entity,
+          edit: entity,
         });
         setTasks([]);
         if (entity) {
-          const list = await contextApi.tasks(client(), id);
-          if (!disposed) setTasks(list);
+          const list = await contextApi.tasks(client(), entity.id);
+          if (!disposed) {
+            setTasks(list);
+            if (!list.length) report('No tasks are available for this Edit.');
+          }
         }
       }
       if (level === 'task') setContext({ ...old, task: entity });
     });
   }
   const sequence = () => source()?.sequences.find((s) => s.id === sequenceId());
+  async function resolveOutput() {
+    await run(async () => {
+      const project = source(),
+        selected = sequence(),
+        selectedContext = context(),
+        file = preset(),
+        fallback = folder();
+      if (
+        !project ||
+        !selected ||
+        !selectedContext.project ||
+        !selectedContext.edit ||
+        !selectedContext.task ||
+        !file
+      )
+        throw new Error('Choose a sequence, BUCK Edit/task and preset first.');
+      await contextApi.validate(client(), selectedContext as EditContext);
+      const extension = await publisherHost.extension({
+        project: { id: project.id, name: project.name, path: project.path },
+        sequence: selected,
+        presetPath: file.nativePath,
+        outputFolder: fallback?.nativePath ?? '/',
+        range: range(),
+      });
+      const output = await resolveRenderOutput(
+        client(),
+        publisherFiles,
+        selectedContext as EditContext,
+        extension,
+      );
+      if (disposed) return;
+      setRenderOutput(output);
+      setFolder(output.folder);
+      report(
+        `BUCK5 output resolved as version ${output.version}: ${output.path}`,
+      );
+    });
+  }
   function plan(): ExportPlan {
     const project = source(),
       selected = sequence(),
       selectedContext = context(),
       file = preset(),
-      output = folder();
+      output = renderOutput()?.folder ?? folder(),
+      resolved = renderOutput();
     if (!project || !selected) throw new Error('Choose a Premiere sequence.');
     if (
       !selectedContext.project ||
-      !selectedContext.sequence ||
-      !selectedContext.shot ||
+      !selectedContext.edit ||
       !selectedContext.task
     )
-      throw new Error('Choose a BUCK Shot/task context.');
+      throw new Error('Choose a BUCK Edit/task context.');
     if (!file || !output)
-      throw new Error('Choose an export preset and test folder.');
+      throw new Error(
+        'Choose an export preset and resolve the BUCK5 output path.',
+      );
     return {
       project: { id: project.id, name: project.name, path: project.path },
       sequence: { ...selected },
-      context: selectedContext as ShotContext,
+      context: selectedContext as EditContext,
       presetPath: file.nativePath,
       outputFolder: output.nativePath,
+      outputPath: resolved?.path,
+      outputVersion: resolved?.version,
       range: range(),
     };
   }
@@ -276,12 +328,29 @@ export default function Publisher(props: { connection: DesktopConnection }) {
       const project = source(),
         ids = rehearsalIds(),
         file = preset(),
-        output = folder(),
+        resolved = !multiple() && ids.length === 1 ? renderOutput() : null,
+        output = resolved?.folder ?? folder(),
         root = dependencyRoot();
       if (!project || !validRehearsalSelection() || !file || !output || !root)
         throw new Error(
           'Choose a timeline, preset, test folder and project folder.',
         );
+      const selectedContext = context();
+      const previewPresets = (await publisherFiles.listPresets()).filter(
+        (item) => item.name === previewPresetName,
+      );
+      if (
+        previewPresets.length !== 1 ||
+        (await previewPresets[0].getMetadata()).size <= 0
+      )
+        throw new Error(
+          `A readable ${previewPresetName} is required in the shared AME presets folder.`,
+        );
+      const previewPresetPath = previewPresets[0].nativePath;
+      const publishContext =
+        selectedContext.project && selectedContext.edit && selectedContext.task
+          ? await contextApi.validate(client(), selectedContext as EditContext)
+          : undefined;
       const values: HostExportPlan[] = ids.map((id) => {
         const selected = project.sequences.find(
           (sequence) => sequence.id === id,
@@ -291,8 +360,12 @@ export default function Publisher(props: { connection: DesktopConnection }) {
         return {
           project: { id: project.id, name: project.name, path: project.path },
           sequence: { ...selected },
+          context: publishContext,
+          previewPresetPath,
           presetPath: file.nativePath,
           outputFolder: output.nativePath,
+          outputPath: resolved?.path,
+          outputVersion: resolved?.version,
           range: range(),
         };
       });
@@ -323,14 +396,14 @@ export default function Publisher(props: { connection: DesktopConnection }) {
       if (disposed) session.close();
       else
         report(
-          `Rehearsal ready in Desktop for ${values.length} sequence(s). Validate checks paths. Publish saves the project once, writes OTIO and queues MOV per sequence; Aquarium steps are skipped.`,
+          `Rehearsal ready in Desktop for ${values.length} sequence(s). Publish saves once, writes OTIO and queues independent MOV and MP4 exports per sequence; Aquarium uploads are skipped.`,
         );
     });
   }
   async function exportTest() {
     await run(async () => {
       const value = await validate(),
-        output = folder(),
+        output = renderOutput()?.folder ?? folder(),
         file = preset();
       if (!output || !file) return;
       await testExport(
@@ -343,7 +416,15 @@ export default function Publisher(props: { connection: DesktopConnection }) {
       );
     });
   }
-  const ready = () => !!(sequence() && context().task && preset() && folder());
+  const canResolve = () =>
+    !!(
+      sequence() &&
+      context().project &&
+      context().edit &&
+      context().task &&
+      preset()
+    );
+  const ready = () => canResolve() && !!renderOutput()?.folder;
   function details() {
     const selected = sequence();
     if (!selected) return '';
@@ -358,7 +439,7 @@ export default function Publisher(props: { connection: DesktopConnection }) {
     <div class="workfiles">
       <div class="card-heading">Publisher · export preview</div>
       <p class="connection-message">
-        Choose a sequence and Shot/task, then make a test export. Publish
+        Choose a sequence and Edit/task, then make a test export. Publish
         registration is not enabled yet.
       </p>
       <div class="action-row">
@@ -379,29 +460,28 @@ export default function Publisher(props: { connection: DesktopConnection }) {
         }))}
         value={sequenceId()}
         disabled={busy()}
-        onChange={setSequenceId}
+        onChange={(id) => {
+          setSequenceId(id);
+          setRenderOutput(null);
+        }}
       />
       <p class="connection-message">{details()}</p>
+      <label class="field-row">
+        <span class="field-label">Production</span>
+        <input
+          class="field-value"
+          aria-label="Publisher Production"
+          readOnly
+          value={props.launchContext?.projectName ?? ''}
+          placeholder="Launch Premiere from BUCK5"
+        />
+      </label>
       <Choice
-        label="Production"
-        items={projects()}
-        value={context().project?.id ?? ''}
+        label="Edit"
+        items={edits()}
+        value={context().edit?.id ?? ''}
         disabled={busy()}
-        onChange={(id) => void choose('project', id)}
-      />
-      <Choice
-        label="BUCK seq."
-        items={sequences()}
-        value={context().sequence?.id ?? ''}
-        disabled={busy()}
-        onChange={(id) => void choose('sequence', id)}
-      />
-      <Choice
-        label="Shot"
-        items={shots()}
-        value={context().shot?.id ?? ''}
-        disabled={busy()}
-        onChange={(id) => void choose('shot', id)}
+        onChange={(id) => void choose('edit', id)}
       />
       <Choice
         label="Task"
@@ -426,11 +506,44 @@ export default function Publisher(props: { connection: DesktopConnection }) {
           </option>
         </select>
       </label>
+      <label class="field-row">
+        <span class="field-label">MOV preset</span>
+        <select
+          class="field-value"
+          aria-label="Publisher encoding preset"
+          disabled={busy()}
+          value={preset()?.nativePath ?? ''}
+          onChange={(event) => {
+            setPreset(
+              presets().find(
+                (item) => item.nativePath === event.currentTarget.value,
+              ) ?? null,
+            );
+            setRenderOutput(null);
+          }}
+        >
+          <option value="">Choose shared preset…</option>
+          <For each={presets()}>
+            {(item) => <option value={item.nativePath}>{item.name}</option>}
+          </For>
+        </select>
+      </label>
       <p class="connection-message">
         Preset: {preset()?.name ?? 'Choose an .epr file'}
+        {presets().length ? ' · BUCK shared AME presets' : ''}
+      </p>
+      <p class="connection-message">
+        MP4 preview preset: {previewPresetName} · exports the same timeline
+        independently of the MOV.
       </p>
       <p class="connection-message">
         Test folder: {folder()?.nativePath ?? 'Choose a destination'}
+      </p>
+      <p class="connection-message">
+        BUCK5 output:{' '}
+        {renderOutput()
+          ? `${renderOutput()?.path} (v${renderOutput()?.version})`
+          : 'Resolve from the selected template and context'}
       </p>
       <div class="action-row connection-actions">
         <button
@@ -439,7 +552,10 @@ export default function Publisher(props: { connection: DesktopConnection }) {
           onClick={() =>
             void run(async () => {
               const value = await publisherFiles.pickPreset();
-              if (!disposed && value) setPreset(value);
+              if (!disposed && value) {
+                setPreset(value);
+                setRenderOutput(null);
+              }
             })
           }
         >
@@ -451,11 +567,21 @@ export default function Publisher(props: { connection: DesktopConnection }) {
           onClick={() =>
             void run(async () => {
               const value = await publisherFiles.pickFolder();
-              if (!disposed && value) setFolder(value);
+              if (!disposed && value) {
+                setFolder(value);
+                setRenderOutput(null);
+              }
             })
           }
         >
           Choose test folder
+        </button>
+        <button
+          type="button"
+          disabled={busy() || !canResolve()}
+          onClick={() => void resolveOutput()}
+        >
+          Resolve output path
         </button>
       </div>
       <div class="action-row connection-actions">
@@ -478,7 +604,8 @@ export default function Publisher(props: { connection: DesktopConnection }) {
       <p class="connection-message">
         Test the Desktop Publisher steps with a MOV preset and Full sequence. No
         Aquarium context is required. Publish saves this project, writes a local
-        OTIO and queues MOV in Media Encoder. Aquarium steps are skipped.
+        OTIO and queues independent MOV and MP4 exports in Media Encoder.
+        Aquarium uploads are skipped.
       </p>
       <label class="sequence-choice">
         <input

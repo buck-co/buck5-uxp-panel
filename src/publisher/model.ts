@@ -68,9 +68,9 @@ export function validateHostPlan(
 }
 export function validatePlan(plan: ExportPlan, current: SourceProject | null) {
   const sequence = validateHostPlan(plan, current);
-  for (const key of ['project', 'sequence', 'shot', 'task'] as const)
+  for (const key of ['project', 'edit', 'task'] as const)
     if (!plan.context[key]?.id)
-      throw new Error('Choose a complete BUCK Shot/task context.');
+      throw new Error('Choose a complete BUCK Edit/task context.');
   return sequence;
 }
 export function exportFilename(

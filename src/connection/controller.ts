@@ -4,6 +4,7 @@ import {
   getStatus,
   type UserProfile,
 } from '@buck5/uxp-client';
+import { localTemplateFetch, localTemplatesEnabled } from '../templates/local';
 import { BridgeSession } from './bridge';
 import { type Endpoints, validateEndpoints } from './endpoints';
 
@@ -40,6 +41,9 @@ export class DesktopConnection {
       throw new Error('Connect to BUCK5 Desktop first.');
     return createClient({
       baseUrl: this.endpoints.apiUrl,
+      ...(localTemplatesEnabled
+        ? { fetch: localTemplateFetch(globalThis.fetch) }
+        : {}),
       throwOnError: true,
       headers: { 'X-BUCK-APP': 'premiere-uxp' },
     });
@@ -165,51 +169,16 @@ export class DesktopConnection {
       this.update({
         phase: 'connected',
         launcher: true,
-        message: 'Connected to BUCK5 Desktop.',
+        message: localTemplatesEnabled
+          ? 'Connected to BUCK5 Desktop. Local Edit templates enabled.'
+          : 'Connected to BUCK5 Desktop.',
       });
-      this.timer = setTimeout(() => void this.health(generation), 15000);
     } catch (error) {
       if (current())
         this.retry(
           error instanceof Error
             ? error.message
             : 'Could not connect to BUCK5 Desktop.',
-        );
-    } finally {
-      clearTimeout(deadline);
-    }
-  }
-
-  private async health(generation: number) {
-    if (this.stopped || generation !== this.generation) return;
-    const abort = new AbortController();
-    this.abort = abort;
-    const deadline = setTimeout(() => abort.abort(), 10000);
-    try {
-      const client = createClient({
-        baseUrl: this.endpoints?.apiUrl,
-        headers: { 'X-BUCK-APP': 'premiere-uxp' },
-      });
-      const profile = await getAuthProfile({
-        client,
-        signal: abort.signal,
-        throwOnError: false,
-      });
-      if (profile.response?.status === 401 || profile.response?.status === 403)
-        throw new Error('Sign in to BUCK5 Desktop, then reconnect.');
-      if (!profile.data?.user?.data)
-        throw new Error('Desktop API is unavailable.');
-      if (this.stopped || generation !== this.generation) return;
-      const peers = await this.launcher?.query();
-      if (!peers?.names.includes('buck5'))
-        throw new Error('Desktop tool launcher disconnected.');
-      if (this.stopped || generation !== this.generation) return;
-      this.update({ profile: profile.data });
-      this.timer = setTimeout(() => void this.health(generation), 15000);
-    } catch (error) {
-      if (generation === this.generation)
-        this.retry(
-          error instanceof Error ? error.message : 'Desktop disconnected.',
         );
     } finally {
       clearTimeout(deadline);

@@ -1,6 +1,7 @@
 import { getProjects } from '@buck5/uxp-client';
 import {
   allowWorkFolder,
+  allowWorkFolderAt,
   loadWorkFolder,
   workfileAccess,
 } from '@workfile-access';
@@ -8,10 +9,19 @@ import { workfileHost } from '@workfile-host';
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import type { BridgeSession } from '../connection/bridge';
 import type { DesktopConnection } from '../connection/controller';
+import type { LaunchContext } from '../connection/launch-context';
+import { buckProjectFolder } from '../paths';
 import { WorkfileDriver } from '../workfiles/driver';
 import type { PipelineProject, WorkfileTool } from '../workfiles/types';
 
-export default function Workfiles(props: { connection: DesktopConnection }) {
+declare const require: (name: 'uxp') => {
+  os?: { platform?: () => 'darwin' | 'win32' | 'linux' };
+};
+
+export default function Workfiles(props: {
+  connection: DesktopConnection;
+  launchContext: LaunchContext | null;
+}) {
   const [projects, setProjects] = createSignal<PipelineProject[]>([]),
     [projectId, setProjectId] = createSignal('');
   const [folder, setFolder] = createSignal(''),
@@ -54,11 +64,32 @@ export default function Workfiles(props: { connection: DesktopConnection }) {
   }
   onMount(() => {
     void refresh();
-    void loadWorkFolder()
-      .then((path) => {
+    void (async () => {
+      const project = props.launchContext?.projectName;
+      if (project) {
+        try {
+          const platform =
+            typeof require === 'function'
+              ? (require('uxp').os?.platform?.() ?? 'darwin')
+              : 'darwin';
+          const path = await allowWorkFolderAt(
+            buckProjectFolder(project, platform),
+          );
+          if (!disposed) setFolder(path);
+          return;
+        } catch (error) {
+          report(
+            `BUCK project folder was not opened automatically: ${String(error)}`,
+          );
+        }
+      }
+      try {
+        const path = await loadWorkFolder();
         if (!disposed) setFolder(path ?? '');
-      })
-      .catch((error) => report(String(error)));
+      } catch (error) {
+        report(String(error));
+      }
+    })();
   });
   async function allow() {
     try {

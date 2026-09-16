@@ -9,6 +9,7 @@ export interface Entry {
 }
 interface Storage {
   getFolder(): Promise<Entry | null>;
+  getEntryWithUrl?(url: string): Promise<Entry>;
   createPersistentToken(entry: Entry): Promise<string>;
   getEntryForPersistentToken(token: string): Promise<Entry>;
   getDataFolder(): Promise<{
@@ -27,6 +28,31 @@ export async function allowWorkFolder() {
   const storage = require('uxp').storage.localFileSystem;
   const folder = await storage.getFolder();
   if (!folder) return null;
+  const token = await storage.createPersistentToken(folder);
+  const file = await (await storage.getDataFolder()).createFile(
+    'workfolder.json',
+    { overwrite: true },
+  );
+  await file.write(JSON.stringify({ token }));
+  root = folder;
+  return folder.nativePath;
+}
+export async function allowWorkFolderAt(path: string) {
+  const storage = require('uxp').storage.localFileSystem;
+  if (!storage.getEntryWithUrl)
+    throw new Error(
+      'This UXP version cannot open the BUCK project folder automatically.',
+    );
+  const normalized = path.replace(/\\/g, '/');
+  const url = normalized.startsWith('//')
+    ? `file:${normalized}`
+    : `file://${normalized.startsWith('/') ? '' : '/'}${normalized
+        .split('/')
+        .map((part: string) => encodeURIComponent(part))
+        .join('/')}`;
+  const folder = await storage.getEntryWithUrl(url);
+  if (!folder || folder.isFile)
+    throw new Error(`BUCK project folder is unavailable: ${path}`);
   const token = await storage.createPersistentToken(folder);
   const file = await (await storage.getDataFolder()).createFile(
     'workfolder.json',

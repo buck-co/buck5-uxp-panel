@@ -6,3 +6,9 @@ release/
 
 connection.local.json
 .local/
+native/build/
+native/sdk/
+dist-hybrid/
+dist-local/
+dist-hybrid-local/
+dist-browser-local/

@@ -18,22 +18,29 @@ export interface Entity {
   name: string;
   type: string;
 }
-export interface ShotContext {
+export interface EditContext {
   project: Entity;
-  sequence: Entity;
-  shot: Entity;
+  edit: Entity;
   task: Entity;
 }
 export type ExportRange = 'full' | 'in-out';
 export interface HostExportPlan {
+  /** Explicit Aquarium selection captured when Publisher opens. */
+  context?: EditContext;
   project: WorkProject;
   sequence: SequenceInfo;
   presetPath: string;
+  /** Independent timeline export preset for the MP4 preview. */
+  previewPresetPath?: string;
   outputFolder: string;
+  /** Canonical path returned by BUCK5's format template endpoint. */
+  outputPath?: string;
+  /** Version selected while resolving outputPath. */
+  outputVersion?: number;
   range: ExportRange;
 }
 export interface ExportPlan extends HostExportPlan {
-  context: ShotContext;
+  context: EditContext;
 }
 export interface PublisherHost {
   inspect(): Promise<SourceProject | null>;
@@ -43,14 +50,19 @@ export interface PublisherHost {
 export interface PickedFile {
   nativePath: string;
   name: string;
+  isFile?: boolean;
   getMetadata(): Promise<{ size: number }>;
   read?(): Promise<unknown>;
 }
 export interface ExportFolder {
   nativePath: string;
   getEntries(): Promise<PickedFile[]>;
+  createFolder?(name: string): Promise<ExportFolder>;
 }
 export interface PublisherFiles {
+  projectFolder(project: string): Promise<ExportFolder>;
   pickPreset(): Promise<PickedFile | null>;
+  listPresets(): Promise<PickedFile[]>;
   pickFolder(): Promise<ExportFolder | null>;
+  resolveFolder(path: string): Promise<ExportFolder>;
 }

@@ -44,3 +44,36 @@ export function pathRelativeTo(value: string, root: string): string | null {
   const prefix = base.endsWith('/') ? base : `${base}/`;
   return path.startsWith(prefix) ? path.slice(prefix.length) : null;
 }
+
+/** Build the BUCK project root from the launch project name on every supported OS. */
+export function buckProjectFolder(
+  project: unknown,
+  platform: 'darwin' | 'win32' | 'linux' = 'darwin',
+): string {
+  if (
+    typeof project !== 'string' ||
+    !project.trim() ||
+    project !== project.trim() ||
+    project === '.' ||
+    project === '..' ||
+    Array.from(project).some((character) => {
+      const code = character.charCodeAt(0);
+      return character === '/' || character === '\\' || code < 32;
+    }) ||
+    project.length > 128
+  )
+    throw new Error('BUCK project name is not a valid folder name.');
+  const name = project.trim();
+  return platform === 'win32'
+    ? `\\\\buck\\work\\current\\${name}`
+    : `/buck/work/current/${name}`;
+}
+
+/** Shared BUCK Adobe Media Encoder presets folder for the current platform. */
+export function buckSharedPresetFolder(
+  platform: 'darwin' | 'win32' | 'linux' = 'darwin',
+): string {
+  return platform === 'win32'
+    ? '\\\\buck\\globalprefs\\SHARED\\AME\\presets'
+    : '/buck/globalprefs/SHARED/AME/presets';
+}

@@ -1,5 +1,7 @@
 # BUCK5 Premiere UXP panel
 
+For native BUCK5 launch variables, see the [Hybrid add-on setup](docs/HYBRID_ADDON.md). Build the C++ library with Adobe's SDK, then use `bun run dev:hybrid` and load `dist-hybrid/manifest.json` in UDT. Standard and browser builds remain available without the SDK. Native compilation and Premiere acceptance are pending the local SDK setup.
+
 A Bun + Vite + SolidJS + TypeScript panel that connects Premiere to BUCK5 Desktop. Native UXP panel, a browser preview with sample data, and a central plugin config. No CEP bridge, ExtendScript, webview, or local development server inside the shipped plugin.
 
 The [BUCK5 implementation plan](IMPLEMENTATION_PLAN.md) covers the Desktop bridge architecture, Publisher workflow, UXP API client parity, remaining tool integrations, delivery milestones, and acceptance criteria. The connection layer, UXP API client, and Premiere Open/Save drivers are implemented. See [Open/Save usage and validation](docs/WORKFILES.md) for the Shot mapping, folder access, native test results, and Desktop limitations. Publisher sequence/context preview and test-export controls are available; publish registration and export collections remain subsequent work. See [connection validation](docs/CONNECTION_VALIDATION.md) for tested behavior and remaining distribution checks.
@@ -36,7 +38,7 @@ The panel saves only endpoint addresses in its private UXP data folder and recon
 
 All accepted addresses are normalized to `localhost`. Native tests found that `127.0.0.1` did not match the permission allowlist in Premiere 26.5, while `localhost` worked on dynamic ports with a narrow manifest allowlist. The panel never needs an `all` network permission. API and WebSocket ports are separate fields.
 
-A failed connection retries up to five times with bounded backoff. Disconnect stops retries. A sign-in or health-check failure clears the verified state; an open socket alone never means Desktop tools are available. No publish or export commands are replayed.
+A failed connection retries up to five times with bounded backoff. Disconnect stops retries. The panel checks `/status`, `/auth/profile`, and Desktop launcher presence only when connecting or reconnecting. There is no recurring HTTP or bridge polling while connected. Socket errors and disconnections trigger recovery; launcher departures while the bridge socket stays open are discovered through subsequent tool use. No publish or export commands are replayed.
 
 ## Open and Save workfiles
 
@@ -44,7 +46,7 @@ When connected, choose the BUCK production and **Allow project folder**, then us
 
 ## Publisher preview and test export
 
-Select a Premiere timeline under **Publisher · export preview**, confirm its BUCK Shot/task, choose an `.epr` preset and test folder, and use **Test export**. **Inspect in Desktop** opens the selected sequence in the existing Publisher for validation. This increment does not save the project or register a publish. [Usage, evidence and acceptance checks](docs/PUBLISHER.md).
+Select a Premiere timeline under **Publisher · export preview**, use the launch production and select an Edit and task, choose an `.epr` preset, use **Resolve output path** to format the BUCK5 render template and find the next available version, then use **Test export**. **Inspect in Desktop** opens the selected sequence in the existing Publisher for validation. This increment does not save the project or register a publish. [Usage, evidence and acceptance checks](docs/PUBLISHER.md).
 
 ## Commands
 
@@ -96,7 +98,7 @@ tests/                 Renderer and emitted-bundle integration tests
 
 The `src/client` / `src/host` split and central config follow the supplied CEP starter. Host files now run in the same UXP JavaScript runtime as the UI. There is no `evalScript`, ZXP signing, CEP symlink, or separate ExtendScript compilation step.
 
-Premiere writes use its own actions, locking, and transaction APIs; Photoshop's `executeAsModal` pattern does not apply. Workfile operations use the native Project save/open/create methods; reads of project and sequence state remain available. The Desktop connection runs a bounded health check and owns/disposes its sockets, requests, and timers.
+Premiere writes use its own actions, locking, and transaction APIs; Photoshop's `executeAsModal` pattern does not apply. Workfile operations use the native Project save/open/create methods; reads of project and sequence state remain available. The Desktop connection owns/disposes its sockets, pending requests, connection deadlines, and retry timers.
 
 ## Solid and UXP constraints
 

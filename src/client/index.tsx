@@ -19,7 +19,9 @@ require('uxp').entrypoints.setup({
     [config.panel.id]: {
       create(root) {
         if (dispose) return;
+        root.classList.add('uxp-panel-root');
         mount = document.createElement('div');
+        mount.className = 'uxp-panel-scroll';
         root.appendChild(mount);
         dispose = render(() => <App />, mount);
       },

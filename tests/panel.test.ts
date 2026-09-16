@@ -51,6 +51,13 @@ function fixture(fetcher?: typeof fetch) {
     WebSocket,
     fetch: fetcher,
     require(id: string) {
+      if (id === 'buck5-environment.uxpaddon')
+        return Promise.resolve({
+          readLaunchEnvironment: () => ({
+            BUCK_PROJECT: 'project name',
+            BUCK_PROJECT_ID: 'project',
+          }),
+        });
       if (id === 'uxp')
         return {
           storage: {
@@ -59,6 +66,15 @@ function fixture(fetcher?: typeof fetch) {
                 nativePath: '/preset/review.epr',
                 name: 'review.epr',
                 getMetadata: async () => ({ size: 100 }),
+              }),
+              getEntryWithUrl: async (url: string) => ({
+                nativePath: decodeURIComponent(url.replace(/^file:\/\//, '')),
+                getEntries: async () =>
+                  exported.map((path) => ({
+                    nativePath: path,
+                    name: path.split('/').pop(),
+                    getMetadata: async () => ({ size: 800 }),
+                  })),
               }),
               getFolder: async () => ({
                 nativePath: '/exports',
@@ -206,7 +222,7 @@ describe('production UXP bundle', () => {
       },
     });
     const context = Object.fromEntries(
-      ['project', 'sequence', 'shot', 'task'].map((type) => [
+      ['project', 'sequence', 'edit', 'task'].map((type) => [
         type,
         {
           _key: type,
@@ -215,29 +231,47 @@ describe('production UXP bundle', () => {
         },
       ]),
     );
-    const f = fixture((async (url) => {
+    const f = fixture((async (url, init) => {
       const path = new URL(String(url)).pathname;
       const data =
-        path === '/status'
-          ? { backend: { host: 'fixture' } }
-          : path === '/projects'
-            ? [context.project]
-            : path === '/templates/resolve'
-              ? { output: context }
-              : path.includes('/path/')
-                ? Object.values(context)
-                : path.endsWith('/sequences')
-                  ? [context.sequence]
-                  : path.endsWith('/shots')
-                    ? [context.shot]
-                    : path.endsWith('/tasks')
-                      ? [context.task]
-                      : {
-                          user: {
-                            _key: 'fixture',
-                            data: { name: 'UXP test user' },
-                          },
-                        };
+        path === '/advanced/traverse/project'
+          ? [
+              context.edit,
+              {
+                ...context.edit,
+                _key: 'edit-2',
+                data: { name: 'Another edit' },
+              },
+            ]
+          : path === '/advanced/traverse/edit'
+            ? [context.task]
+            : path === '/advanced/traverse/edit-2'
+              ? []
+              : path === '/templates/format'
+                ? {
+                    templateName: 'dcc_shot_movie_render',
+                    output: `/exports/legacy_v${JSON.parse(String(init?.body)).data.version}/legacy.mp4`,
+                  }
+                : path === '/status'
+                  ? { backend: { host: 'fixture' } }
+                  : path === '/projects'
+                    ? [context.project]
+                    : path === '/templates/resolve'
+                      ? { output: context }
+                      : path.includes('/path/')
+                        ? Object.values(context)
+                        : path.endsWith('/sequences')
+                          ? [context.sequence]
+                          : path.endsWith('/shots')
+                            ? [context.edit]
+                            : path.endsWith('/tasks')
+                              ? [context.task]
+                              : {
+                                  user: {
+                                    _key: 'fixture',
+                                    data: { name: 'UXP test user' },
+                                  },
+                                };
       return new Response(JSON.stringify(data), {
         headers: { 'Content-Type': 'application/json' },
       });
@@ -267,25 +301,48 @@ describe('production UXP bundle', () => {
       await waitFor('Connected to BUCK5 Desktop.');
       expect(root.textContent).toContain('UXP test user');
       expect(root.textContent).toContain('Tools ✓');
-      await waitFor('Shot/task resolved from the current workfile.');
+      await waitFor('Choose an Edit and task.');
+      const select = async (label: string, value: string) => {
+        const element = f.document.querySelector(
+          `select[aria-label="Publisher ${label}"]`,
+        );
+        if (!element) throw new Error(`Missing ${label}`);
+        (element as unknown as HTMLSelectElement).value = value;
+        element.dispatchEvent(new f.window.Event('change'));
+        await settle();
+      };
+      const production = f.document.querySelector(
+        'input[aria-label="Publisher Production"]',
+      ) as unknown as HTMLInputElement;
+      expect(production.value).toBe('project name');
+      expect(production.readOnly).toBe(true);
+      expect(
+        f.document.querySelector('select[aria-label="Publisher Shot"]'),
+      ).toBeNull();
+      expect(
+        f.document.querySelector('select[aria-label="Publisher BUCK seq."]'),
+      ).toBeNull();
+      await select('Edit', 'edit');
+      await select('Task', 'task');
       expect(root.textContent).toContain('1920 × 1080');
       button('Choose preset').click();
       await waitFor('Preset: review.epr');
       button('Choose test folder').click();
       await waitFor('Test folder: /exports');
+      button('Resolve output path').click();
+      await waitFor('BUCK5 output resolved as version 1');
       button('Test export').click();
       await waitFor(
-        'Premiere returned success; output found: /exports/Cut_01_test_',
+        'Premiere returned success; output found: /exports/edit name_task name_v001/edit name_task name_v001.mp4',
       );
       button('Choose media root').click();
       await waitFor('Project folder for media checks: /exports');
-      const production = f.document.querySelector(
-        'select[aria-label="Publisher Production"]',
-      );
-      if (!production) throw new Error('Missing production selector');
-      (production as unknown as HTMLSelectElement).value = '';
-      production.dispatchEvent(new f.window.Event('change'));
-      await settle();
+      await select('Edit', 'edit-2');
+      expect(
+        f.document.querySelectorAll(
+          'select[aria-label="Publisher Task"] option',
+        ),
+      ).toHaveLength(1);
       expect(button('Test export').disabled).toBe(true);
       expect(button('Rehearse in Desktop').disabled).toBe(false);
       const multiple = f.document.querySelector(
@@ -310,7 +367,7 @@ describe('production UXP bundle', () => {
       expect(rehearsalReplies.context_response.workfileContext).toEqual({});
       expect(
         rehearsalReplies.publish_items_response.value?.[0]?.children,
-      ).toHaveLength(8);
+      ).toHaveLength(7);
       expect(rehearsalReplies.publish_items_response.value).toHaveLength(2);
       expect(rehearsalReplies.publish_response.result?.status).toBe('success');
       expect(rehearsalReplies.publish_response.context?.comment).toBe(

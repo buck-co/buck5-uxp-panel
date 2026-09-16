@@ -16,4 +16,5 @@ export const workfileAccess: WorkfileAccess = {
   verify: unavailable,
 };
 export const allowWorkFolder = unavailable;
+export const allowWorkFolderAt = unavailable;
 export const loadWorkFolder = async () => null;
