@@ -466,6 +466,33 @@ describe('Multiple-sequence Publisher rehearsal', () => {
     result: { status: string; message: string };
     context: Record<string, unknown>;
   };
+  test('every report row and failure identifies its sequence, including duplicate names and nested steps', async () => {
+    const f = batch();
+    type Item = { id: string; title: string; children: Item[] };
+    const result = (await f.request('publish_items')) as { value: Item[] };
+    function check(item: Item, prefix: string) {
+      expect(item.title).toStartWith(prefix);
+      for (const child of item.children) check(child, prefix);
+    }
+    result.value.forEach((item, index) => {
+      check(item, `${index + 1}/2 - Edit — `);
+    });
+    f.host.dependencies = async () => ({
+      files: [],
+      sequences: 1,
+      issues: ['Missing media'],
+    });
+    const reply = (await f.request('publish', {
+      item: `${result.value[1].id}:dependencies`,
+      phase: 'validating',
+    })) as Reply;
+    expect(reply.result.status).toBe('failed');
+    expect(reply.result.message).toStartWith('[2/2 - Edit]');
+    expect(reply.result.message).toContain('Missing media');
+    expect(f.messages.at(-1)).toStartWith('[2/2 - Edit]');
+    const refreshed = (await f.request('publish_items')) as { value: Item[] };
+    expect(refreshed.value).toEqual(result.value);
+  });
   test('saves once, exports duplicate-name sequences separately, and retains both results across retries', async () => {
     const f = batch();
     const { value: roots } = (await f.request('publish_items')) as {

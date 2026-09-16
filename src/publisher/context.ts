@@ -47,6 +47,28 @@ function renderToken(value: string) {
 }
 
 export const contextApi = {
+  async versions(client: Client, task: string): Promise<number[]> {
+    const { data } = await postAdvancedTraverseByKey({
+      client,
+      path: { key: task },
+      body: {
+        query: "# -($Child, 1)> item.type == 'Version' VIEW item",
+      },
+    });
+    if (!Array.isArray(data))
+      throw new Error('Could not check existing Aquarium versions.');
+    return data.map((item) => {
+      const name = (item as { data?: { name?: unknown } }).data?.name;
+      if (typeof name !== 'string' || !/^v?\d+$/i.test(name))
+        throw new Error(
+          'An existing Aquarium version has an unrecognized name; check the Task before publishing.',
+        );
+      const version = Number(name.replace(/^v/i, ''));
+      if (!Number.isSafeInteger(version) || version < 1)
+        throw new Error('Invalid Aquarium version.');
+      return version;
+    });
+  },
   launchProject(context: LaunchContext | null): Entity {
     if (!context?.projectName || !context.projectId)
       throw new Error(

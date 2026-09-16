@@ -56,6 +56,9 @@ export async function resolveRenderOutput(
   files: PublisherFiles,
   context: EditContext,
   extension: string,
+  requestedVersion?: number,
+  publishedVersions: number[] = [],
+  materialize = true,
 ): Promise<RenderOutput> {
   const wildcard = canonicalPath(
     await contextApi.formatRenderPath(client, context, extension, '*'),
@@ -74,7 +77,17 @@ export async function resolveRenderOutput(
       wildcardPart ? versionFromEntry(entry.name, wildcardPart) : null,
     )
     .filter((value): value is number => value !== null);
-  if (used.length) version = Math.max(...used) + 1;
+  const occupied = [...used, ...publishedVersions];
+  if (occupied.length) version = Math.max(...occupied) + 1;
+  if (requestedVersion !== undefined) {
+    if (!Number.isSafeInteger(requestedVersion) || requestedVersion < 1)
+      throw new Error('Choose a positive integer version.');
+    if (occupied.includes(requestedVersion))
+      throw new Error(
+        `Version v${String(requestedVersion).padStart(3, '0')} already exists. Suggested: v${String(version).padStart(3, '0')}.`,
+      );
+    version = requestedVersion;
+  }
   const path = canonicalPath(
     await contextApi.formatRenderPath(
       client,
@@ -89,7 +102,7 @@ export async function resolveRenderOutput(
     );
   return {
     path,
-    folder: await files.resolveFolder(parent(path)),
+    folder: materialize ? await files.resolveFolder(parent(path)) : folder,
     filename: basename(path),
     version,
   };

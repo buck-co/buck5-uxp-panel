@@ -9,6 +9,23 @@ interface StepReply {
   context: Record<string, unknown>;
   result: { status: string; message: string };
 }
+interface ReportItem {
+  id: string;
+  title: string;
+  children: ReportItem[];
+  [key: string]: unknown;
+}
+
+/** Desktop flattens groups during execution, so every row needs its own identity. */
+function identifySequence(item: ReportItem, sequenceLabel: string): ReportItem {
+  return {
+    ...item,
+    title: `${sequenceLabel} — ${item.title}`,
+    children: item.children.map((child) =>
+      identifySequence(child, sequenceLabel),
+    ),
+  };
+}
 
 /** One Desktop room, one saved source project, and independent execution state per sequence. */
 export function attachRehearsalBatch(
@@ -19,6 +36,7 @@ export function attachRehearsalBatch(
   preset: PickedFile,
   host: RehearsalHost,
   report: (message: string) => void,
+  sequenceFolders?: Map<string, ExportFolder>,
 ) {
   if (!plans.length) throw new Error('Select at least one sequence.');
   const first = plans[0];
@@ -35,10 +53,13 @@ export function attachRehearsalBatch(
     if (
       plan.range !== 'full' ||
       !samePath(plan.presetPath, preset.nativePath) ||
-      !samePath(plan.outputFolder, folder.nativePath)
+      !samePath(
+        plan.outputFolder,
+        (sequenceFolders?.get(plan.sequence.id) ?? folder).nativePath,
+      )
     )
       throw new Error(
-        'Batch sequences must share the MOV preset, output folder and Full sequence range.',
+        'Batch sequences must use the shared MOV preset, Full sequence range and their assigned output folders.',
       );
   }
   const source = {
@@ -46,7 +67,8 @@ export function attachRehearsalBatch(
     project: { ...first.project },
     sequence: { ...first.sequence },
   };
-  const entries = plans.map((plan) => {
+  const entries = plans.map((plan, index) => {
+    const sequenceLabel = `${index + 1}/${plans.length} - ${plan.sequence.name}`;
     const handlers = new Map<string, Handler>();
     const driver = attachRehearsal(
       {
@@ -59,12 +81,12 @@ export function attachRehearsalBatch(
       },
       plan,
       root,
-      folder,
+      sequenceFolders?.get(plan.sequence.id) ?? folder,
       preset,
       host,
-      (message) => report(`[${plan.sequence.name}] ${message}`),
+      (message) => report(`[${sequenceLabel}] ${message}`),
     );
-    return { ...driver, sequenceId: plan.sequence.id, handlers };
+    return { ...driver, sequenceId: plan.sequence.id, sequenceLabel, handlers };
   });
   const states: Record<string, unknown> = {};
   function open() {
@@ -110,8 +132,10 @@ export function attachRehearsalBatch(
       entries.map(async (entry) => {
         const result = (await entry.handlers.get('publish_items')?.(
           undefined,
-        )) as { value: unknown[] };
-        return result.value;
+        )) as { value: ReportItem[] };
+        return result.value.map((item) =>
+          identifySequence(item, entry.sequenceLabel),
+        );
       }),
     );
     return { value: roots.flat() };
@@ -138,6 +162,10 @@ export function attachRehearsalBatch(
       states[entry.sequenceId] = reply.context.premiereRehearsal;
       return {
         ...reply,
+        result: {
+          ...reply.result,
+          message: `[${entry.sequenceLabel}] ${reply.result.message}`,
+        },
         context: { ...reply.context, premiereRehearsals: { ...states } },
       };
     } catch (error) {

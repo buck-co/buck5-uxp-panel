@@ -7,12 +7,17 @@ import type { DesktopConnection } from '../connection/controller';
 import type { LaunchContext } from '../connection/launch-context';
 import { canonicalPath } from '../paths';
 import { previewPresetName } from '../publisher/aquarium';
+import {
+  type SequenceAssignment,
+  versionFromName,
+} from '../publisher/assignments';
 import { attachRehearsalBatch } from '../publisher/batch';
 import { contextApi } from '../publisher/context';
 import { attachPublisher } from '../publisher/driver';
 import { testExport } from '../publisher/exporter';
 import { rangeInfo, validatePlan } from '../publisher/model';
 import { type RenderOutput, resolveRenderOutput } from '../publisher/output';
+import { rehearsalBlockers } from '../publisher/readiness';
 import type {
   EditContext,
   Entity,
@@ -23,6 +28,7 @@ import type {
   PickedFile,
   SourceProject,
 } from '../publisher/types';
+import SequenceAssignments from './SequenceAssignments';
 import SequenceSelection from './SequenceSelection';
 
 function Choice(props: {
@@ -79,6 +85,117 @@ export default function Publisher(props: {
     [error, setError] = createSignal('');
   const [multiple, setMultiple] = createSignal(false),
     [selectedIds, setSelectedIds] = createSignal<string[]>([]);
+  const [assignments, setAssignments] = createSignal<
+    Record<string, SequenceAssignment>
+  >({});
+  const [assignmentTasks, setAssignmentTasks] = createSignal<
+    Record<string, Entity[]>
+  >({});
+  const [assignmentResults, setAssignmentResults] = createSignal<
+    Record<string, string>
+  >({});
+  function selectSequences(ids: string[]) {
+    setSelectedIds(ids);
+    setAssignments((rows) => {
+      const next = { ...rows };
+      for (const id of ids)
+        if (!next[id])
+          next[id] = {
+            sequenceId: id,
+            editId: '',
+            taskId: '',
+            version: String(
+              versionFromName(
+                source()?.sequences.find((s) => s.id === id)?.name ?? '',
+              ) ?? '',
+            ),
+          };
+      return next;
+    });
+  }
+  async function assign(
+    id: string,
+    field: 'editId' | 'taskId' | 'version',
+    value: string,
+  ) {
+    await run(async () => {
+      setAssignments((rows) => ({
+        ...rows,
+        [id]: {
+          ...rows[id],
+          [field]: value,
+          ...(field === 'editId' ? { taskId: '' } : {}),
+        },
+      }));
+      setAssignmentResults({});
+      if (field === 'editId' && value) {
+        const list = await contextApi.tasks(client(), value);
+        setAssignmentTasks((current) => ({ ...current, [value]: list }));
+      }
+    });
+  }
+  async function assignedOutputs(materialize = false) {
+    const production = context().project;
+    if (!production) throw new Error('Choose a production first.');
+    const outputs = new Map<
+      string,
+      { context: EditContext; output: RenderOutput }
+    >();
+    const paths = new Set<string>();
+    for (const id of selectedIds()) {
+      const row = assignments()[id];
+      const name = source()?.sequences.find((s) => s.id === id)?.name ?? id;
+      try {
+        const edit = edits().find((e) => e.id === row?.editId);
+        if (!edit) throw new Error('Choose an Edit.');
+        const list = await contextApi.tasks(client(), edit.id);
+        const task = list.find((t) => t.id === row?.taskId);
+        if (!task) throw new Error('Choose a Task belonging to this Edit.');
+        const value = row.version.trim();
+        if (value && (!/^\d+$/.test(value) || Number(value) < 1))
+          throw new Error(
+            'Version must be a positive integer or blank for Auto.',
+          );
+        const selected = await contextApi.validate(client(), {
+          project: production,
+          edit,
+          task,
+        });
+        const versions = await contextApi.versions(client(), task.id);
+        const output = await resolveRenderOutput(
+          client(),
+          publisherFiles,
+          selected,
+          'mov',
+          value ? Number(value) : undefined,
+          versions,
+          false,
+        );
+        const path = canonicalPath(output.path);
+        if (paths.has(path))
+          throw new Error(
+            'Another selected sequence targets this same file. Choose a different Edit, Task or version.',
+          );
+        paths.add(path);
+        outputs.set(id, { context: selected, output });
+        setAssignmentResults((current) => ({
+          ...current,
+          [id]: `v${String(output.version).padStart(3, '0')} — ${output.path}`,
+        }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        setAssignmentResults((current) => ({ ...current, [id]: message }));
+        throw new Error(`${name}: ${message}`);
+      }
+    }
+    if (materialize)
+      for (const item of outputs.values()) {
+        item.output.folder = await publisherFiles.resolveFolder(
+          item.output.path.slice(0, item.output.path.lastIndexOf('/')),
+        );
+      }
+    return outputs;
+  }
   const rehearsalIds = () =>
     multiple() ? selectedIds() : sequenceId() ? [sequenceId()] : [];
   const validRehearsalSelection = () =>
@@ -126,6 +243,9 @@ export default function Publisher(props: {
       if (project?.id !== old?.id) {
         setMultiple(false);
         setSelectedIds([]);
+        setAssignments({});
+        setAssignmentResults({});
+        setAssignmentTasks({});
       }
       setSource(project);
       setSequenceId(
@@ -323,13 +443,31 @@ export default function Publisher(props: {
         );
     });
   }
+  const rehearsalReasons = () =>
+    rehearsalBlockers({
+      busy: busy(),
+      selection: !!source() && validRehearsalSelection(),
+      preset: !!preset(),
+      multiple: multiple(),
+      destination: !!(renderOutput()?.folder ?? folder()),
+      mediaRoot: !!dependencyRoot(),
+      fullRange: range() === 'full',
+    });
   async function rehearsal() {
+    const reasons = rehearsalReasons();
+    if (reasons.length) {
+      setError(reasons.join(' '));
+      return;
+    }
     await run(async () => {
       const project = source(),
         ids = rehearsalIds(),
         file = preset(),
         resolved = !multiple() && ids.length === 1 ? renderOutput() : null,
-        output = resolved?.folder ?? folder(),
+        output =
+          resolved?.folder ??
+          folder() ??
+          (multiple() ? dependencyRoot() : null),
         root = dependencyRoot();
       if (!project || !validRehearsalSelection() || !file || !output || !root)
         throw new Error(
@@ -348,24 +486,31 @@ export default function Publisher(props: {
         );
       const previewPresetPath = previewPresets[0].nativePath;
       const publishContext =
-        selectedContext.project && selectedContext.edit && selectedContext.task
+        !multiple() &&
+        selectedContext.project &&
+        selectedContext.edit &&
+        selectedContext.task
           ? await contextApi.validate(client(), selectedContext as EditContext)
           : undefined;
+      const mapped = multiple() ? await assignedOutputs(true) : null;
+      const sequenceFolders = new Map<string, ExportFolder>();
       const values: HostExportPlan[] = ids.map((id) => {
         const selected = project.sequences.find(
           (sequence) => sequence.id === id,
         );
         if (!selected)
           throw new Error('A selected sequence is missing. Refresh Publisher.');
+        const destination = mapped?.get(id)?.output ?? resolved;
+        sequenceFolders.set(id, destination?.folder ?? output);
         return {
           project: { id: project.id, name: project.name, path: project.path },
           sequence: { ...selected },
-          context: publishContext,
+          context: mapped?.get(id)?.context ?? publishContext,
           previewPresetPath,
           presetPath: file.nativePath,
-          outputFolder: output.nativePath,
-          outputPath: resolved?.path,
-          outputVersion: resolved?.version,
+          outputFolder: (destination?.folder ?? output).nativePath,
+          outputPath: destination?.path,
+          outputVersion: destination?.version,
           range: range(),
         };
       });
@@ -385,6 +530,7 @@ export default function Publisher(props: {
             file,
             rehearsalHost,
             report,
+            sequenceFolders,
           );
         },
         {},
@@ -617,7 +763,7 @@ export default function Publisher(props: {
             const checked = event.currentTarget.checked;
             setMultiple(checked);
             if (checked && !selectedIds().length && sequenceId())
-              setSelectedIds([sequenceId()]);
+              selectSequences([sequenceId()]);
           }}
         />
         <span>Publish multiple sequences</span>
@@ -627,7 +773,51 @@ export default function Publisher(props: {
           sequences={source()?.sequences ?? []}
           selected={selectedIds()}
           disabled={busy()}
-          onChange={setSelectedIds}
+          onChange={selectSequences}
+        />
+        <SequenceAssignments
+          sequences={selectedIds().flatMap(
+            (id) => source()?.sequences.filter((s) => s.id === id) ?? [],
+          )}
+          edits={edits()}
+          tasks={assignmentTasks()}
+          rows={assignments()}
+          results={assignmentResults()}
+          disabled={busy()}
+          change={(id, field, value) => void assign(id, field, value)}
+          check={() =>
+            void run(async () => {
+              setAssignmentResults({});
+              await assignedOutputs();
+            })
+          }
+          apply={() =>
+            void run(async () => {
+              const selected = context();
+              if (!selected.edit || !selected.task)
+                throw new Error('Choose the Edit and Task above first.');
+              const edit = selected.edit,
+                task = selected.task;
+              const list = await contextApi.tasks(client(), edit.id);
+              if (!list.some((item) => item.id === task.id))
+                throw new Error('Refresh the selected Task.');
+              setAssignmentTasks((current) => ({
+                ...current,
+                [edit.id]: list,
+              }));
+              setAssignments((rows) =>
+                Object.fromEntries(
+                  Object.entries(rows).map(([id, row]) => [
+                    id,
+                    selectedIds().includes(id)
+                      ? { ...row, editId: edit.id, taskId: task.id }
+                      : row,
+                  ]),
+                ),
+              );
+              setAssignmentResults({});
+            })
+          }
         />
       </Show>
       <p class="connection-message">
@@ -656,19 +846,17 @@ export default function Publisher(props: {
         </button>
         <button
           type="button"
-          disabled={
-            busy() ||
-            !validRehearsalSelection() ||
-            !preset() ||
-            !folder() ||
-            !dependencyRoot() ||
-            range() !== 'full'
-          }
+          disabled={rehearsalReasons().length > 0}
           onClick={() => void rehearsal()}
         >
           Rehearse in Desktop
         </button>
       </div>
+      <Show when={rehearsalReasons().length > 0}>
+        <p class="connection-message" role="status">
+          Rehearsal unavailable: {rehearsalReasons().join(' ')}
+        </p>
+      </Show>
       <Show when={busy()}>
         <p class="connection-message">Working…</p>
       </Show>

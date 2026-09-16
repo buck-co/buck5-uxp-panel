@@ -1,4 +1,5 @@
 import type { WorkProject } from '../workfiles/types';
+import type { SavedAssignment } from './assignments';
 export interface SequenceInfo {
   id: string;
   name: string;
@@ -43,6 +44,19 @@ export interface ExportPlan extends HostExportPlan {
   context: EditContext;
 }
 export interface PublisherHost {
+  readAssignment?(
+    projectId: string,
+    sequenceId: string,
+  ): Promise<SavedAssignment | null>;
+  saveAssignments?(
+    projectId: string,
+    values: { sequenceId: string; assignment: SavedAssignment }[],
+  ): Promise<void>;
+  renameSequence?(
+    projectId: string,
+    sequenceId: string,
+    name: string,
+  ): Promise<void>;
   inspect(): Promise<SourceProject | null>;
   extension(plan: HostExportPlan): Promise<string>;
   export(plan: HostExportPlan, path: string): Promise<boolean>;
