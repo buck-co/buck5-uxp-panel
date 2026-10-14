@@ -17,6 +17,14 @@ export type ConnectionState = {
   launcher: boolean;
   profile?: UserProfile;
 };
+/** Every request to the Desktop proxy identifies this panel and throws on HTTP errors. */
+function desktopClient(apiUrl: string, fetch?: typeof globalThis.fetch) {
+  return createDesktopClient(apiUrl, {
+    ...(fetch ? { fetch } : {}),
+    throwOnError: true,
+    headers: { 'X-BUCK-APP': 'premiere-uxp' },
+  });
+}
 const initial: ConnectionState = {
   phase: 'disconnected',
   message: 'Connect to BUCK5 Desktop.',
@@ -53,13 +61,12 @@ export class DesktopConnection {
     if (this.state.phase !== 'connected' || !this.endpoints)
       throw new Error('Connect to BUCK5 Desktop first.');
     return reportApiErrors(
-      createDesktopClient(this.endpoints.apiUrl, {
-        ...(localTemplatesEnabled
-          ? { fetch: localTemplateFetch(globalThis.fetch) }
-          : {}),
-        throwOnError: true,
-        headers: { 'X-BUCK-APP': 'premiere-uxp' },
-      }),
+      desktopClient(
+        this.endpoints.apiUrl,
+        localTemplatesEnabled
+          ? localTemplateFetch(globalThis.fetch)
+          : undefined,
+      ),
     );
   }
   async launchTool(
@@ -132,10 +139,7 @@ export class DesktopConnection {
     this.abort = abort;
     const deadline = setTimeout(() => abort.abort(), 10000);
     try {
-      const client = createDesktopClient(endpoints.apiUrl, {
-        throwOnError: true,
-        headers: { 'X-BUCK-APP': 'premiere-uxp' },
-      });
+      const client = desktopClient(endpoints.apiUrl);
       const status = await getStatus({ client, signal: abort.signal });
       if (
         !status.data ||
