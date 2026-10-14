@@ -14,17 +14,20 @@ import type { BridgeSession } from '../connection/bridge';
 import type { DesktopConnection } from '../connection/controller';
 import { errorMessage } from '../connection/errors';
 import type { LaunchContext } from '../connection/launch-context';
-import { canonicalPath } from '../paths';
 import { previewPresetName } from '../publisher/aquarium';
 import {
   changeEdit,
-  resolveMappingContext,
   restoreSequenceMapping,
   type SequenceAssignment,
-  versionFromName,
 } from '../publisher/assignments';
 import { contextApi } from '../publisher/context';
-import { type RenderOutput, resolveRenderOutput } from '../publisher/output';
+import {
+  buildPlans,
+  buildSequenceRows,
+  defaultPreset,
+  findPreviewPreset,
+  resolveDestinations,
+} from '../publisher/plan';
 import { attachPublisher } from '../publisher/publisher';
 import { rehearsalBlockers } from '../publisher/readiness';
 import type { RenderCompletion } from '../publisher/render-events';
@@ -32,11 +35,11 @@ import type {
   EditContext,
   ExportFolder,
   ExportRange,
-  HostExportPlan,
   PickedFile,
   PublisherEdit,
   SourceProject,
 } from '../publisher/types';
+import ExportSettings from './ExportSettings';
 import { IconButton } from './Icon';
 import SequenceAssignments from './SequenceAssignments';
 
@@ -152,82 +155,19 @@ export default function Publisher(props: {
     const production = context().project;
     if (!production || !hierarchyReady())
       throw new Error('Refresh Editorial data before publishing.');
-    const versionsByTask = new Map<string, number[]>();
-    const outputs = new Map<
-      string,
-      { context: EditContext; output: RenderOutput }
-    >();
-    const paths = new Set<string>();
-    for (const id of selectedIds()) {
-      const row = assignments()[id];
-      const name = source()?.sequences.find((s) => s.id === id)?.name ?? id;
-      let stage = 'Validate sequence mapping';
-      try {
-        const selected = resolveMappingContext(production, edits(), {
-          editId: row?.editId,
-          taskId: row?.taskId,
-        });
-        const task = selected.task;
-        const value = row.version.trim();
-        if (value && (!/^\d+$/.test(value) || Number(value) < 1))
-          throw new Error(
-            'Version must be a positive integer or blank for Auto.',
-          );
-        let versions = versionsByTask.get(task.id);
-        if (!versions) {
-          stage = 'Check Aquarium versions';
-          versions = await contextApi.versions(client(), task.id);
-          versionsByTask.set(task.id, versions);
-        }
-        stage = 'Resolve render destination';
-        const output = await resolveRenderOutput(
-          publisherFiles,
-          selected,
-          'mov',
-          value ? Number(value) : undefined,
-          versions,
-          false,
-        );
-        const path = canonicalPath(output.path);
-        if (paths.has(path))
-          throw new Error(
-            'Another selected sequence targets this same file. Choose a different Edit, Task or version.',
-          );
-        paths.add(path);
-        outputs.set(id, { context: selected, output });
-        setAssignmentResults((current) => ({
-          ...current,
-          [id]: `v${String(output.version).padStart(3, '0')} — ${output.path}`,
-        }));
-      } catch (error) {
-        const message = `${stage}: ${errorMessage(error)}`;
-        console.error(
-          '[BUCK5 Publisher] Destination check failed',
-          JSON.stringify(
-            {
-              sequenceId: id,
-              sequenceName: name,
-              projectKey: production.id,
-              editKey: row?.editId,
-              taskKey: row?.taskId,
-              stage,
-              error: errorMessage(error),
-            },
-            null,
-            2,
-          ),
-        );
-        setAssignmentResults((current) => ({ ...current, [id]: message }));
-        throw new Error(`${name}: ${message}`);
-      }
-    }
-    if (materialize)
-      for (const item of outputs.values()) {
-        item.output.folder = await publisherFiles.resolveFolder(
-          item.output.path.slice(0, item.output.path.lastIndexOf('/')),
-        );
-      }
-    return outputs;
+    return resolveDestinations({
+      production,
+      edits: edits(),
+      rows: assignments(),
+      ids: selectedIds(),
+      sequenceName: (id) =>
+        source()?.sequences.find((s) => s.id === id)?.name ?? id,
+      versions: (taskId) => contextApi.versions(client(), taskId),
+      files: publisherFiles,
+      materialize,
+      onResult: (id, text) =>
+        setAssignmentResults((current) => ({ ...current, [id]: text })),
+    });
   }
   const rehearsalIds = () => selectedIds();
   const validRehearsalSelection = () =>
@@ -315,40 +255,16 @@ export default function Publisher(props: {
         project?.id === source()?.id &&
         oldContext.project?.id === production.id;
       const previousRows = sameScope ? assignments() : {};
-      const rows: Record<string, SequenceAssignment> = {};
       const sequences = project?.sequences ?? [];
-      const metadataWarnings: string[] = [];
-      // Keep session choices (including unsaved ones) on Refresh; restore saved
-      // mappings for newly discovered sequences and when the panel reopens.
-      for (const sequence of sequences) {
-        const previous = previousRows[sequence.id];
-        let stored = {
-          editId: previous?.editId || null,
-          taskId: previous?.taskId || null,
-        };
-        if (!previous && project && publisherHost.readAssignment) {
-          try {
-            stored =
-              (await publisherHost.readAssignment(project.id, sequence.id)) ??
-              stored;
-          } catch (error) {
-            console.warn(
-              '[BUCK5 Publisher] Metadata read unavailable',
-              sequence.id,
-              errorMessage(error),
-            );
-            metadataWarnings.push(`${sequence.name}: ${errorMessage(error)}`);
-          }
-        }
-        const restored = restoreSequenceMapping(editList, stored);
-        rows[sequence.id] = {
-          sequenceId: sequence.id,
-          editId: restored.editId ?? '',
-          taskId: restored.taskId ?? '',
-          version:
-            previous?.version ?? String(versionFromName(sequence.name) ?? ''),
-        };
-      }
+      const readAssignment = publisherHost.readAssignment;
+      const { rows, warnings: metadataWarnings } = await buildSequenceRows(
+        sequences,
+        editList,
+        previousRows,
+        project && readAssignment
+          ? (sequenceId) => readAssignment(project.id, sequenceId)
+          : undefined,
+      );
       if (project && (await publisherHost.inspect())?.id !== project.id)
         throw new Error('Premiere project changed. Refresh Publisher.');
       if (!valid()) return;
@@ -433,14 +349,7 @@ export default function Publisher(props: {
       .then((list) => {
         if (!disposed) {
           setPresets(list);
-          if (!preset())
-            setPreset(
-              list.find(
-                (item) =>
-                  item.name.replace(/\.epr$/i, '').toLowerCase() ===
-                  'buck_prores422hq',
-              ) ?? null,
-            );
+          if (!preset()) setPreset(defaultPreset(list));
         }
       })
       .catch(() => {
@@ -476,46 +385,21 @@ export default function Publisher(props: {
       const project = source(),
         ids = rehearsalIds(),
         file = preset(),
-        output = dependencyRoot(),
         root = dependencyRoot();
-      if (!project || !validRehearsalSelection() || !file || !output || !root)
+      if (!project || !validRehearsalSelection() || !file || !root)
         throw new Error(
           'Select sequences, choose a MOV preset and check the project media root.',
         );
-      const previewPresets = (await publisherFiles.listPresets()).filter(
-        (item) => item.name === previewPresetName,
-      );
-      if (
-        previewPresets.length !== 1 ||
-        (await previewPresets[0].getMetadata()).size <= 0
-      )
-        throw new Error(
-          `A readable ${previewPresetName} is required in the shared AME presets folder.`,
-        );
-      const previewPresetPath = previewPresets[0].nativePath;
-      const mapped = await assignedOutputs(true);
-      const sequenceFolders = new Map<string, ExportFolder>();
-      const values: HostExportPlan[] = ids.map((id) => {
-        const selected = project.sequences.find(
-          (sequence) => sequence.id === id,
-        );
-        if (!selected)
-          throw new Error('A selected sequence is missing. Refresh Publisher.');
-        const assignment = mapped.get(id);
-        if (!assignment) throw new Error('Missing sequence assignment.');
-        const destination = assignment.output;
-        sequenceFolders.set(id, destination?.folder ?? output);
-        return {
-          project: { id: project.id, name: project.name, path: project.path },
-          sequence: { ...selected },
-          context: assignment.context,
-          previewPresetPath,
-          presetPath: file.nativePath,
-          outputFolder: (destination?.folder ?? output).nativePath,
-          outputPath: destination?.path,
-          outputVersion: destination?.version,
-          range: range(),
-        };
+      const previewPresetPath = await findPreviewPreset(publisherFiles);
+      const destinations = await assignedOutputs(true);
+      const { plans, folders } = buildPlans({
+        project,
+        ids,
+        destinations,
+        preset: file,
+        previewPresetPath,
+        fallbackFolder: root,
+        range: range(),
       });
       const autoStartQueue = startRenderQueue();
       const session = await props.connection.launchTool(
@@ -527,10 +411,10 @@ export default function Publisher(props: {
           }
           sessions.add(session);
           attachPublisher(session, {
-            plans: values,
+            plans,
             root,
-            folder: output,
-            folders: sequenceFolders,
+            folder: root,
+            folders,
             preset: file,
             host: rehearsalHost,
             report,
@@ -546,7 +430,7 @@ export default function Publisher(props: {
       if (disposed) session.close();
       else
         report(
-          `Rehearsal ready in Desktop for ${values.length} sequence(s). Publish saves once, writes OTIO and queues independent MOV and MP4 exports per sequence; Aquarium uploads are skipped.`,
+          `Rehearsal ready in Desktop for ${plans.length} sequence(s). Publish saves once, writes OTIO and queues independent MOV and MP4 exports per sequence; Aquarium uploads are skipped.`,
         );
     });
   }
@@ -609,86 +493,16 @@ export default function Publisher(props: {
       <p class="connection-message">
         Local rehearsal · Aquarium uploads disabled
       </p>
-      <div class="field-row">
-        <span class="field-label">Range</span>
-        {/* biome-ignore lint/a11y/useSemanticElements: Premiere UXP uses flex containers for grouped controls. */}
-        <div
-          class="action-row range-buttons"
-          role="group"
-          aria-label="Export range"
-        >
-          <button
-            type="button"
-            aria-pressed={range() === 'full'}
-            disabled={busy()}
-            onClick={() => setRange('full')}
-          >
-            Full Sequence
-          </button>
-          <button
-            type="button"
-            aria-pressed={range() === 'in-out'}
-            disabled={busy()}
-            onClick={() => setRange('in-out')}
-          >
-            In and out
-          </button>
-        </div>
-      </div>
-      <Show when={range() === 'in-out'}>
-        <p class="connection-message">
-          MOV and MP4 use each sequence’s In/Out points. OTIO contains the full
-          timeline. Refresh the selected sequences after changing In/Out points
-          in Premiere.
-        </p>
-      </Show>
-      <label class="field-row">
-        <input
-          type="checkbox"
-          aria-label="Start render queue in Media Encoder"
-          checked={startRenderQueue()}
-          disabled={busy()}
-          onChange={(event) => setStartRenderQueue(event.currentTarget.checked)}
-        />
-        <span>Start render queue in Media Encoder</span>
-      </label>
-      <Show when={startRenderQueue()}>
-        <p class="connection-message">
-          Starts the full AME queue after all selected MOV/MP4 renders are
-          submitted, including other waiting jobs. Requires Premiere 26.3 or
-          newer.
-        </p>
-      </Show>
-
-      <label class="field-row">
-        <span class="field-label">MOV preset</span>
-        <select
-          class="field-value"
-          aria-label="Publisher encoding preset"
-          disabled={busy()}
-          onChange={(event) =>
-            setPreset(
-              presets().find(
-                (item) => item.nativePath === event.currentTarget.value,
-              ) ?? null,
-            )
-          }
-        >
-          <option value="" selected={!preset()}>
-            Choose shared preset…
-          </option>
-          <For each={presets()}>
-            {(item) => (
-              <option
-                value={item.nativePath}
-                selected={preset()?.nativePath === item.nativePath}
-              >
-                {item.name}
-              </option>
-            )}
-          </For>
-        </select>
-      </label>
+      <ExportSettings
+        busy={busy()}
+        range={range()}
+        setRange={setRange}
+        startQueue={startRenderQueue()}
+        setStartQueue={setStartRenderQueue}
+        preset={preset()}
+        presets={presets()}
+        setPreset={setPreset}
+      />
       <div class="action-row">
         <button
           type="button"
