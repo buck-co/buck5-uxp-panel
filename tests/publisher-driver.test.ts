@@ -1,16 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { BridgeSession } from '../src/connection/bridge';
-import { attachRehearsalBatch } from '../src/publisher/batch';
 import {
   auditDependencies,
   type DependencyClip,
   type DependencySequence,
   scanSequenceDependencies,
 } from '../src/publisher/dependencies';
-import {
-  attachRehearsal,
-  type RehearsalHost,
-} from '../src/publisher/rehearsal';
+import { attachPublisher, type PublishHost } from '../src/publisher/publisher';
 import type {
   ExportFolder,
   HostExportPlan,
@@ -60,7 +56,7 @@ function fixture(
     name: 'mov.epr',
     getMetadata: async () => ({ size: 10 }),
   };
-  const host: RehearsalHost = {
+  const host: PublishHost = {
     inspect: async () => ({
       ...plan.project,
       activeSequenceId: null,
@@ -112,15 +108,16 @@ function fixture(
     handle: (name: string, handler: (payload: unknown) => unknown) =>
       handlers.set(name, handler),
   };
-  const { id } = attachRehearsal(
-    session as unknown as BridgeSession,
-    plan,
+  const {
+    runs: [{ id }],
+  } = attachPublisher(session as unknown as BridgeSession, {
+    plans: [plan],
     root,
     folder,
     preset,
     host,
-    (message) => messages.push(message),
-  );
+    report: (message) => messages.push(message),
+  });
   type Reply = {
     context: Record<string, unknown>;
     result: { status: string; message: string };
@@ -158,7 +155,7 @@ function fixture(
     validate,
   };
 }
-describe('Desktop Publisher local rehearsal', () => {
+describe('Desktop Publisher: one sequence', () => {
   test('queues independent MOV and MP4 timeline jobs without waiting for render completion', async () => {
     const f = fixture(
       'full',
@@ -258,13 +255,13 @@ describe('Desktop Publisher local rehearsal', () => {
     };
     expect(payload.value[0].children).toHaveLength(7);
     const aquarium = payload.value[0].children[5];
-    expect(aquarium.title).toBe('Publish to Aquarium');
+    expect(aquarium.title).toBe('1/1 - Edit — Publish to Aquarium');
     expect(aquarium.phases).toEqual([]);
     expect(aquarium.children.map((item) => item.title)).toEqual([
-      'Create Aquarium Version',
-      'Upload OTIO to Aquarium',
-      'Make preview MP4',
-      'Upload preview file to Aquarium',
+      '1/1 - Edit — Create Aquarium Version',
+      '1/1 - Edit — Upload OTIO to Aquarium',
+      '1/1 - Edit — Make preview MP4',
+      '1/1 - Edit — Upload preview file to Aquarium',
     ]);
     await f.validate();
     expect(f.calls).toEqual([]);
@@ -429,7 +426,7 @@ describe('Desktop Publisher local rehearsal', () => {
   });
 });
 
-describe('Multiple-sequence Publisher rehearsal', () => {
+describe('Desktop Publisher: several sequences', () => {
   function batch(startQueue = false) {
     const f = fixture();
     const plans = [
@@ -454,17 +451,15 @@ describe('Multiple-sequence Publisher rehearsal', () => {
       f.calls.push('startQueue');
       return true;
     };
-    attachRehearsalBatch(
-      f.session as unknown as BridgeSession,
+    attachPublisher(f.session as unknown as BridgeSession, {
       plans,
-      f.root,
-      f.folder,
-      f.preset,
-      f.host,
-      f.messages.push.bind(f.messages),
-      undefined,
+      root: f.root,
+      folder: f.folder,
+      preset: f.preset,
+      host: f.host,
+      report: f.messages.push.bind(f.messages),
       startQueue,
-    );
+    });
     return { ...f, plans, inspected };
   }
   type Root = { id: string; children: { id: string; phases: string[] }[] };
@@ -568,6 +563,71 @@ describe('Multiple-sequence Publisher rehearsal', () => {
       ).toHaveLength(2);
     },
   );
+  test('a queue start failure is a warning, not a failed render step', async () => {
+    const f = batch(true);
+    f.host.startQueue = async () => {
+      throw new Error('Requires Premiere 26.3');
+    };
+    const { value: roots } = (await f.request('publish_items')) as {
+      value: Root[];
+    };
+    await f.request('save_file');
+    let last: Reply | undefined;
+    for (const phase of ['validating', 'publishing'])
+      for (const root of roots)
+        for (const item of root.children.filter((item) =>
+          item.phases.includes(phase),
+        ))
+          last = (await f.request('publish', {
+            item: item.id,
+            phase,
+          })) as Reply;
+    const ame = (await f.request('publish', {
+      item: `${roots[1].id}:ame`,
+      phase: 'publishing',
+    })) as Reply;
+    expect(ame.result.status).toBe('success');
+    expect(last?.result.status).not.toBe('failed');
+    expect(f.messages.join('\n')).toContain('queue was not started');
+    expect(f.calls.filter((call) => call.startsWith('queue:'))).toHaveLength(2);
+  });
+  test('sends Desktop only context entities it can resolve', async () => {
+    const f = fixture();
+    const handlers = new Map<string, (payload: unknown) => unknown>();
+    attachPublisher(
+      {
+        closed: false,
+        handle: (name: string, handler: (payload: unknown) => unknown) =>
+          handlers.set(name, handler),
+      } as unknown as BridgeSession,
+      {
+        plans: [
+          {
+            ...f.plan,
+            context: {
+              project: { id: 'p', name: 'POST', type: 'Project' },
+              editGroup: undefined as unknown as never,
+              edit: { id: 'e', name: 'CraterLake', type: 'Edit' },
+              task: { id: 't', name: 'conform', type: 'Task' },
+            },
+          },
+        ],
+        root: f.root,
+        folder: f.folder,
+        preset: f.preset,
+        host: f.host,
+        report: () => {},
+      },
+    );
+    const context = (await handlers.get('context')?.(undefined)) as {
+      workfileContext: Record<string, unknown>;
+    };
+    expect(Object.keys(context.workfileContext)).toEqual([
+      'project',
+      'edit',
+      'task',
+    ]);
+  });
   test('one failed OTIO does not borrow another sequence verification or enqueue its video', async () => {
     const f = batch();
     const { value: roots } = (await f.request('publish_items')) as {
@@ -613,15 +673,14 @@ describe('Multiple-sequence Publisher rehearsal', () => {
       ],
     ])
       expect(() =>
-        attachRehearsalBatch(
-          f.session as unknown as BridgeSession,
+        attachPublisher(f.session as unknown as BridgeSession, {
           plans,
-          f.root,
-          f.folder,
-          f.preset,
-          f.host,
-          () => {},
-        ),
+          root: f.root,
+          folder: f.folder,
+          preset: f.preset,
+          host: f.host,
+          report: () => {},
+        }),
       ).toThrow();
   });
   test('a removed batch sequence prevents saving and closed rooms reject further requests', async () => {

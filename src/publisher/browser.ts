@@ -1,4 +1,4 @@
-import type { RehearsalHost } from './rehearsal';
+import type { PublishHost } from './publisher';
 import type { PublisherFiles, PublisherHost } from './types';
 
 const unavailable = async (): Promise<never> => {
@@ -22,7 +22,7 @@ export const publisherFiles: PublisherFiles = {
   resolveFolder: unavailable,
 };
 
-export const rehearsalHost: RehearsalHost = {
+export const rehearsalHost: PublishHost = {
   ...publisherHost,
   capabilities: unavailable,
   dependencies: unavailable,

@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createClient } from '@buck5/uxp-client';
-import type { BridgeSession } from '../src/connection/bridge';
 import { contextApi, EDIT_HIERARCHY_QUERY } from '../src/publisher/context';
-import { attachPublisher } from '../src/publisher/driver';
 import { testExport } from '../src/publisher/exporter';
 import {
   exportFilename,
@@ -412,47 +410,5 @@ describe('Publisher preflight and test export', () => {
         })) as typeof fetch,
     });
     expect(await contextApi.edits(client, '42')).toEqual([]);
-  });
-  test('Desktop preview preserves phase context and cannot save, render, or register a publish', async () => {
-    const f = fixture(),
-      handlers = new Map<string, (payload: unknown) => unknown>();
-    const session = {
-      closed: false,
-      handle: (name: string, callback: (payload: unknown) => unknown) =>
-        handlers.set(name, callback),
-    };
-    attachPublisher(
-      session as unknown as BridgeSession,
-      f.plan,
-      f.host,
-      async () => {},
-      f.report,
-    );
-    const request = async (name: string, payload?: unknown) =>
-      (await handlers.get(name)?.(payload)) as Record<string, unknown>;
-    expect(await request('context')).toMatchObject({
-      workfileContext: { edit: { _key: 'ed', type: 'Edit' } },
-    });
-    expect((await request('context')).workfileContext).not.toHaveProperty(
-      'shot',
-    );
-    const items = await request('publish_items');
-    expect(items.value).toHaveLength(1);
-    const id = 'premiere:project-guid:sequence-guid',
-      context = { comment: 'keep me', unrelated: { value: 1 } };
-    expect(
-      await request('publish', { item: id, phase: 'validating', context }),
-    ).toMatchObject({ context, result: { status: 'success' } });
-    for (const phase of ['setup', 'publishing', 'finalizing', 'cleanup'])
-      expect(
-        await request('publish', { item: id, phase, context }),
-      ).toMatchObject({ context, result: { status: 'failed' } });
-    expect(await request('save_file')).toEqual({ value: false });
-    expect(await request('is_saved')).toEqual({ value: false });
-    expect(f.calls).toHaveLength(0);
-    await request('run_action', { item: id, action: 'validate' });
-    expect(f.messages.at(-1)).toContain('validated');
-    session.closed = true;
-    await expect(request('publish_items')).rejects.toThrow('closed');
   });
 });

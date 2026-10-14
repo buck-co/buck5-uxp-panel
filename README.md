@@ -87,7 +87,7 @@ src/host/types.ts       App contract and narrow native API definitions
 src/runtime/renderer.ts Solid universal renderer over DOM primitives
 src/connection/         Endpoint validation, bridge sessions, lifecycle and settings
 src/workfiles/          Open/Save bridge driver, Premiere adapter and folder permissions
-src/publisher/          Sequence/context inspection, test export and Desktop preview driver
+src/publisher/          Sequence/context inspection, test export and the Desktop Publisher driver (publisher.ts)
 packages/buck5-uxp-client/ Pinned schema, generated SDK/types and native transport
 vendor/buck5-bridge/    Unchanged shared bridge helpers with headless exports
 scripts/               Build validation and CCX packaging

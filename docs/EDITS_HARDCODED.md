@@ -260,7 +260,7 @@ Fix the existing read-only-check gap when changing this flow: `materialize = fal
 
 Preserve paired MOV, OTIO, and preview MP4 basenames and all existing collision checks. Keep export presets, dependency validation, source project binding, and save behavior. No fallback path may be built from a Premiere sequence name.
 
-Audit `src/publisher/rehearsal.ts` when adding Group to `EditContext`: its explicit context clone currently copies only project/edit/task and would drop the new field. Review `driver.ts` and the rehearsal context handler, which serialize every context entry as an Entity. Keep the expected Desktop context contract explicit; do not blindly expose nested `tasks` collections through those adapters.
+The Desktop Publisher driver (`src/publisher/publisher.ts`) clones the whole context and sends Desktop only entities with an `id` and `type` (`workfileContext()`), so an Edit without a resolved Group omits it rather than sending an empty entity. Keep the expected Desktop context contract explicit; do not expose nested `tasks` collections through it.
 
 Maintain the explicit `workfileContext`/`source_path` handoff that prevents Desktop from replacing per-sequence assignments with the source workfile’s context. Aquarium action execution stays disabled; see `docs/AQUARIUM_PUBLISH_FLOW.md` for the separate endpoint and render-completion work.
 

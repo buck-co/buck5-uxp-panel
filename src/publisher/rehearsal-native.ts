@@ -5,7 +5,7 @@ import {
   scanSequenceDependencies,
 } from './dependencies';
 import { boundSequence, publisherHost } from './premiere';
-import type { RehearsalHost } from './rehearsal';
+import type { PublishHost } from './publisher';
 import { createRenderMonitor, type RenderEventAPI } from './render-events';
 
 declare const require: (name: 'premierepro') => Omit<
@@ -37,7 +37,7 @@ declare const require: (name: 'premierepro') => Omit<
   Constants: { ExportType: { QUEUE_TO_AME: unknown } };
 };
 const renderMonitor = createRenderMonitor(() => require('premierepro'));
-export const rehearsalHost: RehearsalHost = {
+export const rehearsalHost: PublishHost = {
   onRenderComplete: renderMonitor.subscribe,
   ...publisherHost,
   async startQueue() {

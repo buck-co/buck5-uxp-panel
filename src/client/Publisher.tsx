@@ -23,9 +23,9 @@ import {
   type SequenceAssignment,
   versionFromName,
 } from '../publisher/assignments';
-import { attachRehearsalBatch } from '../publisher/batch';
 import { contextApi } from '../publisher/context';
 import { type RenderOutput, resolveRenderOutput } from '../publisher/output';
+import { attachPublisher } from '../publisher/publisher';
 import { rehearsalBlockers } from '../publisher/readiness';
 import type { RenderCompletion } from '../publisher/render-events';
 import type {
@@ -526,17 +526,16 @@ export default function Publisher(props: {
             return;
           }
           sessions.add(session);
-          attachRehearsalBatch(
-            session,
-            values,
+          attachPublisher(session, {
+            plans: values,
             root,
-            output,
-            file,
-            rehearsalHost,
+            folder: output,
+            folders: sequenceFolders,
+            preset: file,
+            host: rehearsalHost,
             report,
-            sequenceFolders,
-            autoStartQueue,
-          );
+            startQueue: autoStartQueue,
+          });
         },
         {},
         (reason) => {
