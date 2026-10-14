@@ -71,7 +71,7 @@ The following Open issues remain in Desktop. The Save feedback issue was fixed i
 
 ## Reproduce native checks
 
-After a normal build, run `bun run build:workfile-diagnostics` and reload the plugin in UDT. In its debugger:
+After a normal build, run `bun run diag:workfiles` and reload the plugin in UDT. In its debugger:
 
 ```js
 const check = require('./workfile-check.js');

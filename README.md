@@ -64,12 +64,12 @@ Select a Premiere timeline under **Publisher · export preview**, use the launch
 | `bun run format` | Apply Biome formatting and safe fixes |
 | `bun run package` | Fresh build and CCX archive in `dist/release/` |
 | `bun run clean` | Delete `dist/` |
-| `bun run desktop:discover` | Write the current macOS Desktop endpoint file |
+| `bun run diag:desktop` | Write the current macOS Desktop endpoint file |
 | `bun run generate:client` | Regenerate all API operations/types and adapt the UXP transport |
 | `bun run compare:client -- /path/to/buck5-client/src/buck-client` | Compare all requests and model types to the original client without network writes |
-| `bun run build:diagnostics` | Build the optional native debugger smoke-test module after a normal build |
-| `bun run build:workfile-diagnostics` | Build optional Desktop-dialog and temporary Premiere project checks |
-| `bun run test:native-fixture` | Start an isolated local API transport fixture |
+| `bun run diag:connection` | Build the optional native debugger smoke-test module after a normal build |
+| `bun run diag:workfiles` | Build optional Desktop-dialog and temporary Premiere project checks |
+| `bun run test:fixture` | Start an isolated local API transport fixture |
 
 Dependencies are pinned through the included Bun lockfile. Bun is a development tool here; it does not run inside Adobe. Dependencies intended for Node/Bun cannot automatically run in UXP.
 
