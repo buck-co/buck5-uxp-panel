@@ -1,49 +1,104 @@
-import {
-  type Client,
-  postAdvancedTraverseByKey,
-  postTemplatesFormat,
-} from '@buck5/uxp-client';
+import { type Client, postAdvancedTraverseByKey } from '@buck5/uxp-client';
 import type { LaunchContext } from '../connection/launch-context';
-import { canonicalPath } from '../paths';
-import { localTemplatesEnabled } from '../templates/local';
-import type { EditContext, Entity } from './types';
+import { resolveMappingContext } from './assignments';
+import type { EditContext, Entity, PublisherEdit } from './types';
 
-function entity(value: unknown): Entity {
-  const v = value as {
-    _key?: unknown;
-    type?: unknown;
-    data?: { name?: unknown };
-  };
+export interface RawEditTask {
+  taskKey: string | number;
+  taskName: string;
+}
+export interface RawEditGroup {
+  editGroupKey: string | number;
+  editGroupName: string;
+}
+export interface RawEditDefinition {
+  editKey: string | number;
+  editName: string;
+  editGroup: RawEditGroup[];
+  tasks: RawEditTask[];
+}
+export const EDIT_HIERARCHY_QUERY = {
+  query: "# -($Child, 3)> item.type == 'Edit' VIEW $view",
+  aliases: {
+    view: {
+      editKey: 'item._key',
+      editName: 'item.data.name',
+      editGroup: "# <($Child, 1)- item.type == 'Group' VIEW $editGroupView",
+      tasks: "# -($Child, 2)> item.type == 'Task' VIEW $taskView",
+    },
+    taskView: { taskKey: 'item._key', taskName: 'item.data.name' },
+    editGroupView: {
+      editGroupKey: 'item._key',
+      editGroupName: 'item.data.name',
+    },
+  },
+};
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('BUCK5 returned malformed Editorial data.');
+  return value as Record<string, unknown>;
+}
+function entity(id: unknown, name: unknown, type: string): Entity {
   if (
-    !v ||
-    !['string', 'number'].includes(typeof v._key) ||
-    typeof v.type !== 'string' ||
-    typeof v.data?.name !== 'string'
+    !(
+      (typeof id === 'string' && id.trim()) ||
+      (typeof id === 'number' && Number.isSafeInteger(id))
+    ) ||
+    typeof name !== 'string' ||
+    !name.trim()
   )
-    throw new Error('BUCK5 returned incomplete context data.');
-  return { id: String(v._key), name: v.data.name, type: v.type };
+    throw new Error(`BUCK5 returned an invalid ${type} key or name.`);
+  return { id: String(id), name, type };
 }
-function traverseEntities(value: unknown, type: string): Entity[] {
-  if (!Array.isArray(value))
-    throw new Error(`BUCK5 returned an invalid ${type} list.`);
-  const items = value.map(entity);
-  if (items.some((item) => item.type !== type))
-    throw new Error(`BUCK5 returned an unexpected item in the ${type} list.`);
-  return items;
+function unique<T extends Entity>(values: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const value of values) {
+    const old = byId.get(value.id);
+    if (old && JSON.stringify(old) !== JSON.stringify(value))
+      throw new Error(
+        `BUCK5 returned conflicting ${value.type} ID ${value.id}.`,
+      );
+    byId.set(value.id, value);
+  }
+  return [...byId.values()].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+  );
 }
-
-function renderToken(value: string) {
-  const token = Array.from(value.trim())
-    .map((char) =>
-      char.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(char) ? '_' : char,
-    )
-    .join('')
-    .replace(/[. ]+$/, '');
-  if (!token || token === '.' || token === '..')
-    throw new Error(
-      'The Edit and Task must have valid names for an output file.',
+export function normalizeEdits(
+  data: unknown,
+  warn: (message: string) => void = console.warn,
+): PublisherEdit[] {
+  if (!Array.isArray(data))
+    throw new Error('BUCK5 returned an invalid Edit hierarchy.');
+  const edits: PublisherEdit[] = [];
+  for (const raw of data) {
+    const row = record(raw);
+    const edit = entity(row.editKey, row.editName, 'Edit');
+    if (row.editGroup != null && !Array.isArray(row.editGroup))
+      throw new Error('BUCK5 returned an invalid Edit Group list.');
+    const groups = unique(
+      (row.editGroup ?? []).map((raw: unknown) => {
+        const group = record(raw);
+        return entity(group.editGroupKey, group.editGroupName, 'Group');
+      }),
     );
-  return token;
+    if (groups.length !== 1) {
+      warn(
+        `[BUCK5 Publisher] Edit ${edit.id} excluded: expected one Group, received ${groups.length}.`,
+      );
+      continue;
+    }
+    if (row.tasks != null && !Array.isArray(row.tasks))
+      throw new Error('BUCK5 returned an invalid Task list.');
+    const tasks = unique(
+      (row.tasks ?? []).map((raw: unknown) => {
+        const task = record(raw);
+        return entity(task.taskKey, task.taskName, 'Task');
+      }),
+    );
+    edits.push({ ...edit, type: 'Edit', editGroup: groups[0], tasks });
+  }
+  return unique(edits);
 }
 
 export const contextApi = {
@@ -80,109 +135,74 @@ export const contextApi = {
       type: 'Project',
     };
   },
-  async edits(client: Client, project: string) {
+  async edits(
+    client: Client,
+    project: string,
+    warn?: (message: string) => void,
+  ) {
+    console.info(
+      '[BUCK5 Publisher] Edit hierarchy request',
+      JSON.stringify(
+        {
+          projectKey: project,
+          endpoint: `/advanced/traverse/${encodeURIComponent(project)}`,
+          body: EDIT_HIERARCHY_QUERY,
+        },
+        null,
+        2,
+      ),
+    );
     const { data } = await postAdvancedTraverseByKey({
       client,
       path: { key: project },
-      body: { query: "# -($Child, 2)> item.type == 'Edit' VIEW item" },
+      body: EDIT_HIERARCHY_QUERY,
     });
-    return traverseEntities(data, 'Edit');
+    console.info(
+      '[BUCK5 Publisher] Edit hierarchy response',
+      JSON.stringify({
+        projectKey: project,
+        responseType: Array.isArray(data) ? 'array' : typeof data,
+        rawEditCount: Array.isArray(data) ? data.length : null,
+        responseFields:
+          data && typeof data === 'object' && !Array.isArray(data)
+            ? Object.keys(data)
+            : undefined,
+      }),
+    );
+    const edits = normalizeEdits(data, warn);
+    console.info(
+      '[BUCK5 Publisher] Available Edits',
+      JSON.stringify(
+        {
+          projectKey: project,
+          editCount: edits.length,
+          excludedEditCount: Array.isArray(data)
+            ? data.length - edits.length
+            : null,
+          // Enough to identify the production/hierarchy without dumping the response.
+          sample: edits.slice(0, 10).map((edit) => ({
+            key: edit.id,
+            name: edit.name,
+            group: edit.editGroup,
+            taskCount: edit.tasks.length,
+          })),
+        },
+        null,
+        2,
+      ),
+    );
+    return edits;
   },
-  async tasks(client: Client, edit: string) {
-    const { data } = await postAdvancedTraverseByKey({
-      client,
-      path: { key: edit },
-      body: { query: '# -()> 0,0 $Task VIEW item' },
-    });
-    return traverseEntities(data, 'Task');
-  },
+  // Remote writes use a fresh bulk hierarchy. UI validation uses the cached
+  // hierarchy through resolveMappingContext and performs no network request.
   async validate(client: Client, context: EditContext) {
-    const edits = await this.edits(client, context.project.id);
-    if (!edits.some((item) => item.id === context.edit.id))
-      throw new Error(
-        'The selected Edit does not belong to this production. Refresh context.',
-      );
-    const tasks = await this.tasks(client, context.edit.id);
-    if (!tasks.some((item) => item.id === context.task.id))
-      throw new Error(
-        'The selected task does not belong to this Edit. Refresh context.',
-      );
-    return context;
-  },
-  /** Format a render path using the temporary Shot template mapping. */
-  async formatRenderPath(
-    client: Client,
-    context: EditContext,
-    extension: string,
-    version: string,
-  ) {
-    const ext = extension.replace(/^\./, '').toLowerCase();
-    if (!/^[a-z0-9]+$/.test(ext)) throw new Error('Invalid render extension.');
-    if (
-      version !== '*' &&
-      (!/^\d+$/.test(version) ||
-        Number(version) < 1 ||
-        !Number.isSafeInteger(Number(version)))
-    )
-      throw new Error('Invalid render version.');
-    const output = `${renderToken(context.edit.name)}_${renderToken(context.task.name)}`;
-    if (localTemplatesEnabled) {
-      const { data } = await postTemplatesFormat({
-        client,
-        body: {
-          templateName: 'ppro_edit_render',
-          data: {
-            project: context.project.name,
-            edit: context.edit.name,
-            task: context.task.name,
-            network_share: 'buck',
-            version,
-            extension: ext,
-          },
-        },
-      });
-      return canonicalPath(data.output);
-    }
-    const stem = `${output}_v${version === '*' ? '*' : version.padStart(3, '0')}`;
-    const { data } = await postTemplatesFormat({
-      client,
-      body: {
-        templateName: 'dcc_shot_movie_render',
-        data: {
-          project: context.project.name,
-          software: 'ppro',
-          // Temporary compatibility with the existing render template only.
-          shot: context.edit.name,
-          task: context.task.name,
-          // The legacy Shot template still requires this token. Its directory
-          // is removed below; it is not an Aquarium sequence selection.
-          sequence: 'edits',
-          output,
-          extension: ext,
-          network_share: 'buck',
-          version,
-        },
+    return resolveMappingContext(
+      context.project,
+      await this.edits(client, context.project.id),
+      {
+        editId: context.edit.id,
+        taskId: context.task.id,
       },
-    });
-    if (!data.output || typeof data.output !== 'string')
-      throw new Error('BUCK5 returned an empty render output path.');
-    // Adapt the temporary Shot template's category and final names for Edits,
-    // removing its Sequence directory from the Edit render hierarchy.
-    // Match the structural slot, so a project/sequence/Edit named "shots"
-    // keeps its name. Native mount prefixes are preserved by canonicalPath.
-    const parts = canonicalPath(data.output).split('/');
-    if (parts.length < 4 || !parts.at(-1)?.endsWith(`.${ext}`))
-      throw new Error('BUCK5 returned an invalid render template path.');
-    const category = parts.length - 8;
-    if (
-      parts[category - 1] === 'Production' &&
-      ['shots', 'edits'].includes(parts[category]) &&
-      parts.at(-4) === 'ppro' &&
-      parts.at(-3) === 'render'
-    ) {
-      parts[category] = 'edits';
-      parts.splice(category + 1, 1);
-    }
-    return [...parts.slice(0, -2), stem, `${stem}.${ext}`].join('/');
+    );
   },
 };

@@ -1,5 +1,5 @@
 import {
-  createClient,
+  createDesktopClient,
   getAuthProfile,
   getStatus,
   type UserProfile,
@@ -7,6 +7,7 @@ import {
 import { localTemplateFetch, localTemplatesEnabled } from '../templates/local';
 import { BridgeSession } from './bridge';
 import { type Endpoints, validateEndpoints } from './endpoints';
+import { reportApiErrors } from './errors';
 
 export type ConnectionState = {
   phase: 'disconnected' | 'connecting' | 'connected' | 'retrying' | 'error';
@@ -36,17 +37,30 @@ export class DesktopConnection {
   private state: ConnectionState = initial;
   private checks = new Set<BridgeSession>();
   private tools = new Set<BridgeSession>();
+  /** Explicit diagnostic fields only; never dump the profile or client headers. */
+  diagnostics() {
+    const user = this.state.profile?.user;
+    return {
+      phase: this.state.phase,
+      apiUrl: this.endpoints?.apiUrl ?? null,
+      bridgeUrl: this.endpoints?.bridgeUrl ?? null,
+      signedInUser: user
+        ? { key: user._key, name: user.data.name, email: user.data.email }
+        : null,
+    };
+  }
   apiClient() {
     if (this.state.phase !== 'connected' || !this.endpoints)
       throw new Error('Connect to BUCK5 Desktop first.');
-    return createClient({
-      baseUrl: this.endpoints.apiUrl,
-      ...(localTemplatesEnabled
-        ? { fetch: localTemplateFetch(globalThis.fetch) }
-        : {}),
-      throwOnError: true,
-      headers: { 'X-BUCK-APP': 'premiere-uxp' },
-    });
+    return reportApiErrors(
+      createDesktopClient(this.endpoints.apiUrl, {
+        ...(localTemplatesEnabled
+          ? { fetch: localTemplateFetch(globalThis.fetch) }
+          : {}),
+        throwOnError: true,
+        headers: { 'X-BUCK-APP': 'premiere-uxp' },
+      }),
+    );
   }
   async launchTool(
     name: 'OpenDialog' | 'SaveDialog' | 'Publisher',
@@ -118,8 +132,7 @@ export class DesktopConnection {
     this.abort = abort;
     const deadline = setTimeout(() => abort.abort(), 10000);
     try {
-      const client = createClient({
-        baseUrl: endpoints.apiUrl,
+      const client = createDesktopClient(endpoints.apiUrl, {
         throwOnError: true,
         headers: { 'X-BUCK-APP': 'premiere-uxp' },
       });
@@ -202,7 +215,7 @@ export class DesktopConnection {
       phase: retry ? 'retrying' : 'error',
       message: retry
         ? `${message} Retrying…`
-        : `${message} If Desktop restarted, update its connection addresses.`,
+        : `${message} If Desktop restarted, quit Premiere and relaunch it from BUCK5 Desktop.`,
     });
     if (retry)
       this.timer = setTimeout(

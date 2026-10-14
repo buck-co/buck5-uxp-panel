@@ -12,17 +12,17 @@ From the repository root:
 
 ```sh
 bun run build:native --sdk /absolute/path/to/uxp-hybrid-plugin-sdk
-bun run build:hybrid
-bun run dev:hybrid
+bun run build
+bun run dev
 ```
 
 The SDK root must contain `src/api` and `src/utilities`. Alternatively set `UXP_HYBRID_SDK` in your build shell. This is a compiler setting, unrelated to runtime launch variables.
 
-The native build produces separate macOS arm64 and x64 binaries under `native/build`. Use `--arch arm64` or `--arch x64` for one architecture. Local binaries receive an ad-hoc development signature. The Hybrid Vite build copies them to `dist-hybrid/mac/<architecture>/` and generates manifest v6 with the add-on name and `enableAddon` permission.
+The native build produces separate macOS arm64 and x64 binaries under `native/build`. Use `--arch arm64` or `--arch x64` for one architecture. Local binaries receive an ad-hoc development signature. Every Premiere build copies them to `dist/plugin/mac/<architecture>/` and generates manifest v6 with the add-on name and `enableAddon` permission.
 
-Unload the standard panel in UDT before loading `dist-hybrid/manifest.json`: both builds use the same plugin ID. Native changes require unload/load; if Premiere retains the library, save your work and restart it. `dev:hybrid` watches JavaScript and compiled binaries. Run `build:native` after changing C++.
+Load `dist/plugin/manifest.json` in UDT. Native changes require unload/load; if Premiere retains the library, save your work and restart it. `bun run dev` watches JavaScript and compiled binaries. Run `build:native` after changing C++.
 
-The normal `dev`, `build`, and browser commands remain SDK-independent, writing `dist` and `dist-browser`. They do not read native launch variables, preserving the working panel during Hybrid validation.
+Only the browser preview (`dev:browser`, `build:browser`) works without native binaries.
 
 ## Runtime contract
 
@@ -51,7 +51,7 @@ Premiere must start as a new process through BUCK5 to inherit the intended varia
 ```sh
 bun run test:native
 bun test tests/launch-context.test.ts
-bun run build:hybrid
+bun run build
 ```
 
 The native test compiles the actual C++ reader and executes it in child processes with populated, empty, unrelated, and oversized variables. It needs a compiler but no Adobe SDK. TypeScript tests cover precedence, malformed data, partial endpoint pairs, and fallback. Neither proves the SDK binding loads in Premiere.
@@ -59,14 +59,14 @@ The native test compiles the actual C++ reader and executes it in child processe
 Host acceptance, without saving/exporting any project:
 
 1. Launch Premiere through BUCK5 with the five variables set.
-2. Load `dist-hybrid/manifest.json`. Confirm “Connection from Premiere’s BUCK5 launch” and the expected production/software values.
+2. Load `dist/plugin/manifest.json`. Confirm “Connection from Premiere’s BUCK5 launch” and the expected production/software values.
 3. Confirm addresses match the launch and API, Bridge, and Tools connect without importing a file.
 4. In the UDT console evaluate `(await require('buck5-environment.uxpaddon')).readLaunchEnvironment()`. Only the allowed BUCK launch keys should be present. `BUCK5_PROJECT_ID` is accepted as an alias for `BUCK_PROJECT_ID`; conflicting values are rejected.
 5. Launch Premiere without inherited BUCK5 values and verify saved/manual connection works.
 
 ## Distribution
 
-`bun run package:hybrid` creates a separate `*-hybrid.ccx`. It rejects missing or mismatched native binaries. Only compiled architectures are included. A Windows build toolchain has not been added.
+`bun run package` creates `dist/release/<plugin-id>-<version>.ccx`. It rejects missing or mismatched native binaries. Only compiled architectures are included. A Windows build toolchain has not been added.
 
 Local ad-hoc signatures are for development. Before artist deployment, sign and notarize macOS binaries with the team's Apple Developer ID, rebuild the Hybrid bundle to copy the signed binaries, then package and test installation on a clean machine. Marketplace submission requires all three architecture binaries; internal distribution can target a subset.
 

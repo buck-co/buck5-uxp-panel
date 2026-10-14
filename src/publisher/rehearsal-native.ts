@@ -6,8 +6,12 @@ import {
 } from './dependencies';
 import { boundSequence, publisherHost } from './premiere';
 import type { RehearsalHost } from './rehearsal';
+import { createRenderMonitor, type RenderEventAPI } from './render-events';
 
-declare const require: (name: 'premierepro') => {
+declare const require: (name: 'premierepro') => Omit<
+  RenderEventAPI,
+  'EncoderManager'
+> & {
   ClipProjectItem: { cast(item: unknown): DependencyClip | null };
   ProjectConverter?: {
     exportAsOpenTimelineIO?: (
@@ -17,8 +21,10 @@ declare const require: (name: 'premierepro') => {
     ) => Promise<boolean>;
   };
   EncoderManager: {
+    EVENT_RENDER_COMPLETE: string;
     getManager(): {
       isAMEInstalled: boolean;
+      startBatchEncode?(): Promise<boolean>;
       exportSequence(
         sequence: unknown,
         type: unknown,
@@ -30,8 +36,18 @@ declare const require: (name: 'premierepro') => {
   };
   Constants: { ExportType: { QUEUE_TO_AME: unknown } };
 };
+const renderMonitor = createRenderMonitor(() => require('premierepro'));
 export const rehearsalHost: RehearsalHost = {
+  onRenderComplete: renderMonitor.subscribe,
   ...publisherHost,
+  async startQueue() {
+    const manager = require('premierepro').EncoderManager.getManager();
+    if (typeof manager.startBatchEncode !== 'function')
+      throw new Error(
+        'Starting the AME queue requires Premiere 26.3 or newer. Start the queue manually in Media Encoder.',
+      );
+    return manager.startBatchEncode();
+  },
   async capabilities() {
     const api = require('premierepro');
     return {
@@ -56,8 +72,6 @@ export const rehearsalHost: RehearsalHost = {
     const api = require('premierepro');
     if (typeof api.ProjectConverter?.exportAsOpenTimelineIO !== 'function')
       throw new Error('Native OTIO export requires Premiere 26.2 or newer.');
-    if (plan.range !== 'full')
-      throw new Error('OTIO rehearsal requires Full sequence.');
     return api.ProjectConverter.exportAsOpenTimelineIO(
       await boundSequence(plan),
       path,
@@ -69,12 +83,15 @@ export const rehearsalHost: RehearsalHost = {
     const manager = api.EncoderManager.getManager();
     if (!manager.isAMEInstalled)
       throw new Error('Adobe Media Encoder is not installed.');
-    return manager.exportSequence(
-      await boundSequence(plan),
-      api.Constants.ExportType.QUEUE_TO_AME,
-      path,
-      plan.presetPath,
-      true,
+    const sequence = await boundSequence(plan);
+    return renderMonitor.queue(plan, path, () =>
+      manager.exportSequence(
+        sequence,
+        api.Constants.ExportType.QUEUE_TO_AME,
+        path,
+        plan.presetPath,
+        plan.range === 'full',
+      ),
     );
   },
 };

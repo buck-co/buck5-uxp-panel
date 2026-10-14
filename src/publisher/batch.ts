@@ -37,6 +37,7 @@ export function attachRehearsalBatch(
   host: RehearsalHost,
   report: (message: string) => void,
   sequenceFolders?: Map<string, ExportFolder>,
+  startQueue = false,
 ) {
   if (!plans.length) throw new Error('Select at least one sequence.');
   const first = plans[0];
@@ -51,7 +52,7 @@ export function attachRehearsalBatch(
         'Batch sequences must belong to the same Premiere project.',
       );
     if (
-      plan.range !== 'full' ||
+      plan.range !== first.range ||
       !samePath(plan.presetPath, preset.nativePath) ||
       !samePath(
         plan.outputFolder,
@@ -59,7 +60,7 @@ export function attachRehearsalBatch(
       )
     )
       throw new Error(
-        'Batch sequences must use the shared MOV preset, Full sequence range and their assigned output folders.',
+        'Batch sequences must use the shared MOV preset, export range and their assigned output folders.',
       );
   }
   const source = {
@@ -89,6 +90,31 @@ export function attachRehearsalBatch(
     return { ...driver, sequenceId: plan.sequence.id, sequenceLabel, handlers };
   });
   const states: Record<string, unknown> = {};
+  let queueStart: Promise<void> | undefined;
+  async function startWhenReady() {
+    if (
+      !startQueue ||
+      !plans.every((plan) => {
+        const state = states[plan.sequence.id] as
+          | { queued?: boolean; previewQueued?: boolean }
+          | undefined;
+        return (
+          state?.queued && (!plan.previewPresetPath || state.previewQueued)
+        );
+      })
+    )
+      return;
+    // Keep the result, including failure, so repeated Desktop steps never
+    // restart the global queue or resubmit already accepted renders.
+    queueStart ??= (async () => {
+      if (!host.startQueue || !(await host.startQueue()))
+        throw new Error(
+          'Media Encoder did not confirm starting the queue. Start it manually in Media Encoder.',
+        );
+      report('Media Encoder render queue started.');
+    })();
+    await queueStart;
+  }
   function open() {
     if (session.closed) throw new Error('Publisher batch closed.');
   }
@@ -160,6 +186,7 @@ export function attachRehearsalBatch(
         payload,
       )) as StepReply;
       states[entry.sequenceId] = reply.context.premiereRehearsal;
+      if (reply.result.status === 'success') await startWhenReady();
       return {
         ...reply,
         result: {

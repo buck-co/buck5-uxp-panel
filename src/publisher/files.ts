@@ -1,4 +1,8 @@
-import { buckProjectFolder, buckSharedPresetFolder } from '../paths';
+import {
+  buckProjectFolder,
+  buckSharedPresetFolder,
+  canonicalPath,
+} from '../paths';
 import type { ExportFolder, PickedFile, PublisherFiles } from './types';
 
 declare const require: (name: 'uxp') => {
@@ -15,6 +19,7 @@ declare const require: (name: 'uxp') => {
   };
 };
 export const publisherFiles: PublisherFiles = {
+  findFolder: (path) => accessEditorialFolder(path, false),
   async projectFolder(project) {
     const uxp = require('uxp');
     const path = buckProjectFolder(project, uxp.os?.platform?.() ?? 'darwin');
@@ -64,25 +69,44 @@ export const publisherFiles: PublisherFiles = {
     return require('uxp').storage.localFileSystem.getFolder();
   },
   async resolveFolder(path: string) {
-    const normalized = path.replace(/\\/g, '/');
-    const toUrl = (value: string) =>
-      value.startsWith('//')
-        ? `file:${value}`
-        : `file://${value.startsWith('/') ? '' : '/'}${value
-            .split('/')
-            .map((part: string) => encodeURIComponent(part))
-            .join('/')}`;
-    const storage = require('uxp').storage.localFileSystem;
-    try {
-      return await storage.getEntryWithUrl(toUrl(normalized));
-    } catch {
-      const separator = normalized.lastIndexOf('/');
-      if (separator <= 0)
-        throw new Error(`Output folder is unavailable: ${path}`);
-      const parent = await this.resolveFolder(normalized.slice(0, separator));
-      if (!parent.createFolder)
-        throw new Error(`Output folder is unavailable: ${path}`);
-      return parent.createFolder(normalized.slice(separator + 1));
-    }
+    const folder = await accessEditorialFolder(path, true);
+    if (!folder) throw new Error(`Output folder is unavailable: ${path}`);
+    return folder;
   },
 };
+
+export async function accessEditorialFolder(
+  path: string,
+  create: boolean,
+  fs: { getEntryWithUrl(url: string): Promise<ExportFolder> } = require('uxp')
+    .storage.localFileSystem,
+): Promise<ExportFolder | null> {
+  const normalized = canonicalPath(path);
+  const boundary = normalized.indexOf('/Production/edits/');
+  if (boundary < 0) throw new Error('Expected an Editorial render directory.');
+  const url = (value: string) =>
+    `file:${value.startsWith('//') ? '' : value.startsWith('/') ? '//' : '///'}${value.split('/').map(encodeURIComponent).join('/')}`;
+  // Anchor on the mounted production root. A missing/offline production is
+  // an error, not an empty version history. Enumerate before opening children
+  // so only an observed absent child is treated as a missing directory.
+  let current = normalized.slice(0, boundary);
+  let folder = await fs.getEntryWithUrl(url(current));
+  for (const segment of normalized.slice(boundary + 1).split('/')) {
+    const child = (await folder.getEntries()).find(
+      (entry) => entry.name === segment,
+    );
+    if (!child) {
+      if (!create) return null;
+      if (!folder.createFolder)
+        throw new Error(`Cannot create output folder: ${current}/${segment}`);
+      folder = await folder.createFolder(segment);
+      current += `/${segment}`;
+      continue;
+    }
+    if (child.isFile)
+      throw new Error(`Expected a folder: ${current}/${segment}`);
+    current += `/${segment}`;
+    folder = await fs.getEntryWithUrl(url(current));
+  }
+  return folder;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createClient } from '@buck5/uxp-client';
 import type { BridgeSession } from '../src/connection/bridge';
-import { contextApi } from '../src/publisher/context';
+import { contextApi, EDIT_HIERARCHY_QUERY } from '../src/publisher/context';
 import { attachPublisher } from '../src/publisher/driver';
 import { testExport } from '../src/publisher/exporter';
 import {
@@ -10,6 +10,7 @@ import {
   validatePlan,
 } from '../src/publisher/model';
 import { resolveRenderOutput } from '../src/publisher/output';
+import { formatEditRenderPath } from '../src/publisher/paths';
 import type {
   Entity,
   ExportFolder,
@@ -38,6 +39,7 @@ function fixture() {
       height: 1080,
     },
     context: {
+      editGroup: item('Group', 'g'),
       project: item('Project', 'p'),
       edit: item('Edit', 'ed'),
       task: item('Task', 't'),
@@ -92,28 +94,8 @@ function fixture() {
 }
 describe('Publisher preflight and test export', () => {
   test('formats tokenized render paths and selects the next available version', async () => {
-    const calls: { body: unknown }[] = [];
-    const client = createClient({
-      baseUrl: 'http://localhost:1',
-      fetch: (async (_url: string | URL | Request, init?: RequestInit) => {
-        calls.push({ body: JSON.parse(String(init?.body)) });
-        const body = JSON.parse(String(init?.body)) as {
-          data: { version: string };
-        };
-        const version = body.data.version;
-        return new Response(
-          JSON.stringify({
-            templateName: 'dcc_shot_movie_render',
-            output:
-              version === '*'
-                ? '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v*/Edit_v*.mov'
-                : `/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v${version.padStart(3, '0')}/Edit_v${version.padStart(3, '0')}.mov`,
-          }),
-          { headers: { 'Content-Type': 'application/json' } },
-        );
-      }) as typeof fetch,
-    });
     const context = {
+      editGroup: item('Group', 'g'),
       project: item('Project', 'p'),
       edit: item('Edit', 'ed'),
       task: item('Task', 't'),
@@ -122,7 +104,7 @@ describe('Publisher preflight and test export', () => {
       {
         name: 'Edit name_Task name_v001',
         nativePath:
-          '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v001',
+          '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v001',
         isFile: false,
         getMetadata: async () => ({ size: 0 }),
         getEntries: async () => [],
@@ -130,7 +112,7 @@ describe('Publisher preflight and test export', () => {
       {
         name: 'Edit name_Task name_v012',
         nativePath:
-          '/buck/work/current/Project name/Production/shots/Sequence name/Edit name/Task name/ppro/render/Edit_v002',
+          '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v002',
         isFile: false,
         getMetadata: async () => ({ size: 0 }),
         getEntries: async () => [],
@@ -146,69 +128,57 @@ describe('Publisher preflight and test export', () => {
     ];
     const folder = {
       nativePath:
-        '/buck/work/current/Project name/Production/edits/Edit name/Task name/ppro/render',
+        '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render',
       getMetadata: async () => ({ size: 0 }),
       getEntries: async () => entries,
     };
     const resolvedFolders: string[] = [];
     const files = {
-      projectFolder: async () => folder,
+      projectFolder: async () => ({
+        nativePath: '/buck/work/current/Project name',
+        getEntries: async () => [],
+      }),
       pickPreset: async () => null,
       listPresets: async () => [],
       pickFolder: async () => null,
+      findFolder: async () => folder,
       resolveFolder: async (path: string) => {
         resolvedFolders.push(path);
         return folder;
       },
     };
-    const output = await resolveRenderOutput(client, files, context, 'mov');
+    const output = await resolveRenderOutput(files, context, 'mov');
     expect(output).toMatchObject({
-      path: '/buck/work/current/Project name/Production/edits/Edit name/Task name/ppro/render/Edit name_Task name_v013/Edit name_Task name_v013.mov',
+      path: '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v013/Edit name_Task name_v013.mov',
       filename: 'Edit name_Task name_v013.mov',
       version: 13,
     });
     expect(output.folder).toBe(folder);
     expect(resolvedFolders).toEqual([
-      folder.nativePath,
       `${folder.nativePath}/Edit name_Task name_v013`,
     ]);
-    expect(
-      (calls[0].body as { data: Record<string, string> }).data,
-    ).toMatchObject({
-      project: 'Project name',
-      software: 'ppro',
-      shot: 'Edit name',
-      task: 'Task name',
-      sequence: 'edits',
-      output: 'Edit name_Task name',
-      extension: 'mov',
-      network_share: 'buck',
-      version: '*',
-    });
   });
-  test('removes the Sequence level and preserves Edit/task names across platform paths', async () => {
+  test('local destinations preserve native mounts and reject invalid roots', () => {
     const context = fixture().plan.context;
     for (const [prefix, expectedPrefix] of [
       ['/buck', '/buck'],
       ['/System/Volumes/Data/buck', '/buck'],
-      ['\\\\buck', '//buck'],
+      ['//buck', '//buck'],
+      ['Z:', 'Z:'],
     ]) {
-      for (const category of ['shots', 'edits']) {
-        let path = `${prefix}/work/current/shots/Production/${category}/shots/shots/shots/ppro/render/old/old.mov`;
-        if (prefix.startsWith('\\')) path = path.replace(/\//g, '\\');
-        const client = createClient({
-          fetch: (async (_url: string | URL | Request) =>
-            new Response(JSON.stringify({ output: path }), {
-              headers: { 'Content-Type': 'application/json' },
-            })) as typeof fetch,
-        });
-        expect(
-          await contextApi.formatRenderPath(client, context, 'mov', '12'),
-        ).toBe(
-          `${expectedPrefix}/work/current/shots/Production/edits/shots/shots/ppro/render/Edit name_Task name_v012/Edit name_Task name_v012.mov`,
-        );
-      }
+      expect(
+        formatEditRenderPath(
+          `${prefix}/work/current/Project name`,
+          context,
+          'mov',
+          '12',
+        ),
+      ).toBe(
+        `${expectedPrefix}/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v012/Edit name_Task name_v012.mov`,
+      );
     }
+    for (const root of ['relative', '/', '/buck/../Project', '/buck/*'])
+      expect(() => formatEditRenderPath(root, context, 'mov', '12')).toThrow();
   });
   test('computes full and In/Out ranges with exact tick arithmetic', () => {
     const { plan } = fixture();
@@ -375,14 +345,18 @@ describe('Publisher preflight and test export', () => {
           : undefined;
         requests.push({ path, query });
         expect(path).not.toContain('/sequences');
-        const key = path.endsWith('/p') ? 'edit' : 'task';
-        const value = f.plan.context[key];
         return new Response(
           JSON.stringify([
             {
-              _key: bad === key ? 'wrong' : value.id,
-              type: value.type,
-              data: { name: value.name },
+              editKey: bad === 'edit' ? 'wrong' : f.plan.context.edit.id,
+              editName: f.plan.context.edit.name,
+              editGroup: [{ editGroupKey: 'g', editGroupName: 'Group name' }],
+              tasks: [
+                {
+                  taskKey: bad === 'task' ? 'wrong' : f.plan.context.task.id,
+                  taskName: f.plan.context.task.name,
+                },
+              ],
             },
           ]),
           { headers: { 'Content-Type': 'application/json' } },
@@ -394,16 +368,13 @@ describe('Publisher preflight and test export', () => {
     );
     expect(requests).toContainEqual({
       path: '/advanced/traverse/p',
-      query: "# -($Child, 2)> item.type == 'Edit' VIEW item",
+      query: EDIT_HIERARCHY_QUERY.query,
     });
-    expect(requests).toContainEqual({
-      path: '/advanced/traverse/ed',
-      query: '# -()> 0,0 $Task VIEW item',
-    });
+    expect(requests).toHaveLength(1);
     for (const key of ['edit', 'task'] as const) {
       bad = key;
       await expect(contextApi.validate(client, f.plan.context)).rejects.toThrow(
-        'does not belong',
+        'belonging',
       );
     }
   });
@@ -441,7 +412,6 @@ describe('Publisher preflight and test export', () => {
         })) as typeof fetch,
     });
     expect(await contextApi.edits(client, '42')).toEqual([]);
-    expect(await contextApi.tasks(client, 'edit')).toEqual([]);
   });
   test('Desktop preview preserves phase context and cannot save, render, or register a publish', async () => {
     const f = fixture(),

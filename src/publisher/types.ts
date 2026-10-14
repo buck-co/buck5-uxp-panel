@@ -1,5 +1,5 @@
 import type { WorkProject } from '../workfiles/types';
-import type { SavedAssignment } from './assignments';
+import type { SequenceEditMapping } from './assignments';
 export interface SequenceInfo {
   id: string;
   name: string;
@@ -19,7 +19,13 @@ export interface Entity {
   name: string;
   type: string;
 }
+export interface PublisherEdit extends Entity {
+  type: 'Edit';
+  editGroup: Entity;
+  tasks: Entity[];
+}
 export interface EditContext {
+  editGroup: Entity;
   project: Entity;
   edit: Entity;
   task: Entity;
@@ -34,7 +40,7 @@ export interface HostExportPlan {
   /** Independent timeline export preset for the MP4 preview. */
   previewPresetPath?: string;
   outputFolder: string;
-  /** Canonical path returned by BUCK5's format template endpoint. */
+  /** Canonical render path resolved locally from the mounted project root. */
   outputPath?: string;
   /** Version selected while resolving outputPath. */
   outputVersion?: number;
@@ -45,19 +51,20 @@ export interface ExportPlan extends HostExportPlan {
 }
 export interface PublisherHost {
   readAssignment?(
-    projectId: string,
+    premiereProjectId: string,
     sequenceId: string,
-  ): Promise<SavedAssignment | null>;
+  ): Promise<SequenceEditMapping | null>;
   saveAssignments?(
-    projectId: string,
-    values: { sequenceId: string; assignment: SavedAssignment }[],
+    premiereProjectId: string,
+    values: { sequenceId: string; assignment: SequenceEditMapping }[],
+    isCurrent?: () => boolean,
   ): Promise<void>;
   renameSequence?(
-    projectId: string,
+    premiereProjectId: string,
     sequenceId: string,
     name: string,
   ): Promise<void>;
-  inspect(): Promise<SourceProject | null>;
+  inspect(options?: { selectedOnly?: boolean }): Promise<SourceProject | null>;
   extension(plan: HostExportPlan): Promise<string>;
   export(plan: HostExportPlan, path: string): Promise<boolean>;
 }
@@ -78,5 +85,6 @@ export interface PublisherFiles {
   pickPreset(): Promise<PickedFile | null>;
   listPresets(): Promise<PickedFile[]>;
   pickFolder(): Promise<ExportFolder | null>;
+  findFolder(path: string): Promise<ExportFolder | null>;
   resolveFolder(path: string): Promise<ExportFolder>;
 }

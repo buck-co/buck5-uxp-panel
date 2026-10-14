@@ -6,6 +6,7 @@ import {
   workfileAccess,
 } from '@workfile-access';
 import { workfileHost } from '@workfile-host';
+import { RefreshCcw } from 'lucide';
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import type { BridgeSession } from '../connection/bridge';
 import type { DesktopConnection } from '../connection/controller';
@@ -13,6 +14,7 @@ import type { LaunchContext } from '../connection/launch-context';
 import { buckProjectFolder } from '../paths';
 import { WorkfileDriver } from '../workfiles/driver';
 import type { PipelineProject, WorkfileTool } from '../workfiles/types';
+import { IconButton } from './Icon';
 
 declare const require: (name: 'uxp') => {
   os?: { platform?: () => 'darwin' | 'win32' | 'linux' };
@@ -177,9 +179,12 @@ export default function Workfiles(props: {
         <p class="connection-message">Allowed folder: {folder()}</p>
       </Show>
       <div class="action-row connection-actions">
-        <button type="button" disabled={busy()} onClick={() => void refresh()}>
-          Refresh productions
-        </button>
+        <IconButton
+          icon={RefreshCcw}
+          label="Refresh productions"
+          disabled={busy()}
+          onClick={() => void refresh()}
+        />
         <button type="button" disabled={busy()} onClick={() => void allow()}>
           Allow project folder
         </button>

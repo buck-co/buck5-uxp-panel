@@ -9,6 +9,7 @@ import {
 import { pausePublisherStep } from './development';
 import { exportFilename, validateHostPlan } from './model';
 import { publisherOperation } from './operation';
+import type { RenderCompletion } from './render-events';
 import type {
   ExportFolder,
   HostExportPlan,
@@ -17,6 +18,8 @@ import type {
 } from './types';
 
 export interface RehearsalHost extends PublisherHost {
+  startQueue?(): Promise<boolean>;
+  onRenderComplete?(listener: (result: RenderCompletion) => void): () => void;
   capabilities(): Promise<{ otio: boolean; ame: boolean }>;
   dependencies(plan: HostExportPlan): Promise<DependencyScan>;
   save(plan: HostExportPlan): Promise<void>;
@@ -36,7 +39,7 @@ const steps: {
     title: 'Check timeline and export capabilities',
     phase: 'validating',
     description:
-      'Bound project/sequence, full sequence, native OTIO and Media Encoder.',
+      'Bound project/sequence, selected video range, native OTIO and Media Encoder.',
   },
   {
     key: 'dependencies',
@@ -83,7 +86,7 @@ const steps: {
     title: 'Make preview MP4',
     phase: 'publishing',
     description:
-      'Queue the same full timeline with BUCK_H264_10Mbps.epr. Does not wait for the MOV render. Queue acceptance is not render completion.',
+      'Queue the same selected video range with BUCK_H264_10Mbps.epr. Does not wait for the MOV render. Queue acceptance is not render completion.',
   },
   {
     key: 'uploadPreview',
@@ -119,6 +122,7 @@ export function attachRehearsal(
     context: input.context
       ? {
           project: { ...input.context.project },
+          editGroup: { ...input.context.editGroup },
           edit: { ...input.context.edit },
           task: { ...input.context.task },
         }
@@ -147,10 +151,6 @@ export function attachRehearsal(
   async function selection() {
     open();
     validateHostPlan(plan, await host.inspect());
-    if (plan.range !== 'full')
-      throw new Error(
-        'Choose Full sequence for matching OTIO and video exports.',
-      );
     const capabilities = await host.capabilities();
     if (!capabilities.otio)
       throw new Error('Native OTIO export requires Premiere 26.2 or newer.');
@@ -158,7 +158,7 @@ export function attachRehearsal(
       throw new Error('Adobe Media Encoder is not available.');
     open();
     return success(
-      'Selected full timeline and native export capabilities checked.',
+      'Selected video range and native export capabilities checked.',
     );
   }
   async function dependencies() {
@@ -363,7 +363,7 @@ export function attachRehearsal(
   session.handle('configuration', () => ({
     title: 'Premiere rehearsal · local files only',
     description:
-      'Validate checks media paths. Publish saves the project, exports OTIO, and queues independent MOV and MP4 timeline exports. Aquarium uploads are skipped. Full sequence only.',
+      'Validate checks media paths. Publish saves the project, exports OTIO, and queues independent MOV and MP4 timeline exports. Aquarium uploads are skipped. MOV/MP4 use the selected range; OTIO contains the full timeline.',
     features: { comments: false, thumbnails: false },
   }));
   session.handle('context', () => ({

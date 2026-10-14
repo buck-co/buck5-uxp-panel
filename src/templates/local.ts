@@ -1,3 +1,4 @@
+import { renderToken } from '../publisher/paths';
 import fixture from './fixture.json';
 
 export const localTemplatesEnabled =
@@ -34,16 +35,9 @@ export function formatLocalTemplate(
         throw new Error('Invalid template extension.');
       return value.toLowerCase();
     }
-    const cleaned = Array.from(value.trim())
-      .map((char) =>
-        char.charCodeAt(0) < 32 || /[<>:"/\\|?*]/.test(char) ? '_' : char,
-      )
-      .join('')
-      .replace(/[. ]+$/, '');
-    if (!cleaned || cleaned === '.' || cleaned === '..')
-      throw new Error(`Invalid template token: ${key}`);
-    return cleaned;
+    return renderToken(value);
   }
+
   function expand(template: string, stack: string[]): string {
     if (!Object.keys(patterns).includes(template))
       throw new Error(`Unknown local template: ${template}`);

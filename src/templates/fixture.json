@@ -9,6 +9,7 @@
   "ppro_edit_output_name": "{edit}_{task}_v{version}",
   "ppro_edit_filename": "{@ppro_edit_output_name}.{extension}",
   "ppro_edit_workfile": "{@ppro_edit_root}/work/{@ppro_edit_filename}",
-  "ppro_edit_render": "{@ppro_edit_root}/render/{@ppro_edit_output_name}/{@ppro_edit_filename}",
-  "ppro_edit_publish": "{@ppro_edit_root}/publish/{@ppro_edit_output_name}/{@ppro_edit_filename}"
+  "ppro_edit_render": "{@ppro_edit_render_root}/{@ppro_edit_output_name}/{@ppro_edit_filename}",
+  "ppro_edit_publish": "{@ppro_edit_root}/publish/{@ppro_edit_output_name}/{@ppro_edit_filename}",
+  "ppro_edit_render_root": "{@edits_root}/{editGroup}/{edit}/{task}/ppro/render"
 }

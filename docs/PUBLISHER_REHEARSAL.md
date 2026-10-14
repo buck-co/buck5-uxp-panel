@@ -2,10 +2,10 @@
 
 ## Development pacing and step selection
 
-`bun run dev` and `bun run dev:hybrid` pause one second before each Publisher step. Restart the watcher after changing this build setting, then reload the plugin in UXP Developer Tools and reopen Publisher:
+`bun run dev` pauses one second before each Publisher step. Restart the watcher after changing this build setting (it reloads the plugin itself), then reopen Publisher:
 
 ```sh
-BUCK5_PUBLISHER_STEP_DELAY_MS=2000 bun run dev:hybrid
+BUCK5_PUBLISHER_STEP_DELAY_MS=2000 bun run dev
 ```
 
 Set the delay to `0` to disable it; the supported range is 0–10000 milliseconds. Regular non-watch hybrid and production builds have no artificial delay. Closing Publisher during a pause prevents that step from executing. Batch steps use the same pacing.

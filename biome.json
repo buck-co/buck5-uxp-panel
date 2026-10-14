@@ -3,11 +3,8 @@
     "includes": [
       "**",
       "!dist",
-      "!dist-browser",
-      "!dist-hybrid",
       "!native/build",
       "!native/sdk",
-      "!release",
       "!bun.lock",
       "!.local",
       "!vendor",

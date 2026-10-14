@@ -7,6 +7,8 @@ const unavailable = async (): Promise<never> => {
   );
 };
 export const publisherHost: PublisherHost = {
+  readAssignment: unavailable,
+  saveAssignments: unavailable,
   inspect: async () => null,
   extension: unavailable,
   export: unavailable,
@@ -16,6 +18,7 @@ export const publisherFiles: PublisherFiles = {
   pickPreset: unavailable,
   listPresets: unavailable,
   pickFolder: unavailable,
+  findFolder: unavailable,
   resolveFolder: unavailable,
 };
 

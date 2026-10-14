@@ -40,6 +40,55 @@ function session() {
   return s;
 }
 describe('BUCK5 session lifecycle', () => {
+  test('answers Publisher startup requests through a single socket dispatcher', async () => {
+    const NativeWebSocket = globalThis.WebSocket;
+    // Model a host socket that provides property callbacks but cannot attach
+    // an independent DOM listener alongside the shared client's onmessage.
+    globalThis.WebSocket = new Proxy(NativeWebSocket, {
+      construct(target, args) {
+        const socket = Reflect.construct(target, args) as WebSocket;
+        socket.addEventListener = () => {
+          throw new Error('Independent socket listeners are unavailable.');
+        };
+        return socket;
+      },
+    });
+    try {
+      let received!: (value: unknown) => void;
+      const reply = new Promise((resolve) => {
+        received = resolve;
+      });
+      const s = session();
+      s.handle('context', () => ({ host: 'premierepro', full_path: '' }));
+      s.handle('publish_items', () => ({ value: [{ id: 'sequence' }] }));
+      await s.connect(
+        server((ws, message) => {
+          if (message.message === 'startup_request')
+            ws.send(
+              JSON.stringify({ room: s.room, message: 'context_request' }),
+            );
+          if (message.message === 'context_response') {
+            expect(message.payload).toEqual({
+              host: 'premierepro',
+              full_path: '',
+            });
+            ws.send(
+              JSON.stringify({
+                room: s.room,
+                message: 'publish_items_request',
+              }),
+            );
+          }
+          if (message.message === 'publish_items_response')
+            received(message.payload);
+        }),
+      );
+      s.send('startup_request');
+      expect(await reply).toEqual({ value: [{ id: 'sequence' }] });
+    } finally {
+      globalThis.WebSocket = NativeWebSocket;
+    }
+  });
   test('captures immediate responses and preserves falsy payloads', async () => {
     const url = server((ws, message) =>
       ws.send(

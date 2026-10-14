@@ -1,12 +1,5 @@
-import type { EditContext } from './types';
+import type { EditContext, Entity, PublisherEdit } from './types';
 
-export interface SavedAssignment {
-  schema: 1;
-  projectId: string;
-  editId: string;
-  taskId: string;
-  template: 'ppro_edit_render';
-}
 export interface SequenceAssignment {
   sequenceId: string;
   editId: string;
@@ -26,26 +19,40 @@ export function nameWithVersion(name: string, version: number) {
     ? name.replace(/v\d+$/i, suffix)
     : `${name}_${suffix}`;
 }
-export function savedAssignment(context: EditContext): SavedAssignment {
+export interface SequenceEditMapping {
+  editId: string | null;
+  taskId: string | null;
+}
+export function restoreSequenceMapping(
+  edits: PublisherEdit[],
+  stored: SequenceEditMapping,
+): SequenceEditMapping {
+  const edit = edits.find((item) => item.id === stored.editId);
   return {
-    schema: 1,
-    projectId: context.project.id,
-    editId: context.edit.id,
-    taskId: context.task.id,
-    template: 'ppro_edit_render',
+    editId: edit?.id ?? null,
+    taskId: edit?.tasks.find((item) => item.id === stored.taskId)?.id ?? null,
   };
 }
-export function parseAssignment(value: string): SavedAssignment {
-  const parsed = JSON.parse(value);
-  if (
-    parsed?.schema !== 1 ||
-    parsed.template !== 'ppro_edit_render' ||
-    ['projectId', 'editId', 'taskId'].some(
-      (key) => typeof parsed[key] !== 'string' || !parsed[key],
-    )
-  )
+export function changeEdit(editId: string | null): SequenceEditMapping {
+  return { editId: editId || null, taskId: null };
+}
+export function resolveMappingContext(
+  project: Entity,
+  edits: PublisherEdit[],
+  mapping: SequenceEditMapping,
+): EditContext {
+  const edit = edits.find((item) => item.id === mapping.editId);
+  if (!edit)
     throw new Error(
-      'Saved assignment has an unsupported or incomplete format.',
+      'Select an Edit belonging to this production. Refresh context.',
     );
-  return parsed;
+  const task = edit.tasks.find((item) => item.id === mapping.taskId);
+  if (!task) throw new Error('Select a Task belonging to this Edit.');
+  if (!edit.editGroup?.id) throw new Error('The Edit has no valid Group.');
+  return {
+    project,
+    edit: { id: edit.id, name: edit.name, type: edit.type },
+    editGroup: edit.editGroup,
+    task,
+  };
 }

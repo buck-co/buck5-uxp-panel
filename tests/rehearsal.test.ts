@@ -319,8 +319,8 @@ describe('Desktop Publisher local rehearsal', () => {
   });
   test('blocks missing capabilities, partial range, bad presets, stale source and outside media before export', async () => {
     expect(
-      (await fixture('in-out').step('selection', 'validating')).result.message,
-    ).toContain('Full sequence');
+      (await fixture('in-out').step('selection', 'validating')).result.status,
+    ).toBe('success');
     for (const problem of ['capability', 'preset', 'source', 'media']) {
       const f = fixture();
       if (problem === 'capability')
@@ -430,7 +430,7 @@ describe('Desktop Publisher local rehearsal', () => {
 });
 
 describe('Multiple-sequence Publisher rehearsal', () => {
-  function batch() {
+  function batch(startQueue = false) {
     const f = fixture();
     const plans = [
       f.plan,
@@ -450,6 +450,10 @@ describe('Multiple-sequence Publisher rehearsal', () => {
       inspected.push(plan.sequence.id);
       return dependencies(plan);
     };
+    f.host.startQueue = async () => {
+      f.calls.push('startQueue');
+      return true;
+    };
     attachRehearsalBatch(
       f.session as unknown as BridgeSession,
       plans,
@@ -458,6 +462,8 @@ describe('Multiple-sequence Publisher rehearsal', () => {
       f.preset,
       f.host,
       f.messages.push.bind(f.messages),
+      undefined,
+      startQueue,
     );
     return { ...f, plans, inspected };
   }
@@ -493,56 +499,75 @@ describe('Multiple-sequence Publisher rehearsal', () => {
     const refreshed = (await f.request('publish_items')) as { value: Item[] };
     expect(refreshed.value).toEqual(result.value);
   });
-  test('saves once, exports duplicate-name sequences separately, and retains both results across retries', async () => {
-    const f = batch();
-    const { value: roots } = (await f.request('publish_items')) as {
-      value: Root[];
-    };
-    expect(roots).toHaveLength(2);
-    expect(await f.request('save_file')).toEqual({ value: true });
-    let context: Record<string, unknown> = {
-      comment: 'both cuts',
-      unrelated: { keep: true },
-    };
-    for (const phase of ['validating', 'publishing', 'finalizing']) {
-      for (const root of roots) {
-        for (const item of root.children.filter((item) =>
-          item.phases.includes(phase),
-        )) {
-          const reply = (await f.request('publish', {
-            item: item.id,
-            phase,
-            context,
-          })) as Reply;
-          expect(reply.result.status).not.toBe('failed');
-          context = reply.context;
+  test.each([false, true])(
+    'saves once and retains batch results across retries (start queue: %s)',
+    async (startQueue) => {
+      const f = batch(startQueue);
+      const { value: roots } = (await f.request('publish_items')) as {
+        value: Root[];
+      };
+      expect(roots).toHaveLength(2);
+      expect(await f.request('save_file')).toEqual({ value: true });
+      let context: Record<string, unknown> = {
+        comment: 'both cuts',
+        unrelated: { keep: true },
+      };
+      for (const phase of ['validating', 'publishing', 'finalizing']) {
+        for (const root of roots) {
+          for (const item of root.children.filter((item) =>
+            item.phases.includes(phase),
+          )) {
+            const reply = (await f.request('publish', {
+              item: item.id,
+              phase,
+              context,
+            })) as Reply;
+            expect(reply.result.status).not.toBe('failed');
+            context = reply.context;
+          }
         }
       }
-    }
-    expect(f.calls.filter((call) => call === 'save')).toHaveLength(1);
-    const outputs = f.calls.filter((call) => call.startsWith('queue:'));
-    expect(outputs).toHaveLength(2);
-    expect(new Set(outputs).size).toBe(2);
-    expect(new Set(f.inspected)).toEqual(
-      new Set(['timeline', 'second-sequence']),
-    );
-    expect(context.comment).toBe('both cuts');
-    expect(context.unrelated).toEqual({ keep: true });
-    expect(Object.keys(context.premiereRehearsals as object)).toEqual([
-      'timeline',
-      'second-sequence',
-    ]);
-    const repeated = (await f.request('publish', {
-      item: `${roots[0].id}:ame`,
-      phase: 'publishing',
-      context,
-    })) as Reply;
-    expect(repeated.result.message).toContain('Already submitted once');
-    expect(f.calls.filter((call) => call.startsWith('queue:'))).toHaveLength(2);
-    expect(
-      Object.keys(repeated.context.premiereRehearsals as object),
-    ).toHaveLength(2);
-  });
+      expect(f.calls.filter((call) => call === 'save')).toHaveLength(1);
+      expect(f.calls.filter((call) => call === 'startQueue')).toHaveLength(
+        startQueue ? 1 : 0,
+      );
+      if (startQueue)
+        expect(f.calls.indexOf('startQueue')).toBeGreaterThan(
+          Math.max(
+            ...f.calls.map((call, index) =>
+              call.startsWith('queue:') ? index : -1,
+            ),
+          ),
+        );
+      const outputs = f.calls.filter((call) => call.startsWith('queue:'));
+      expect(outputs).toHaveLength(2);
+      expect(new Set(outputs).size).toBe(2);
+      expect(new Set(f.inspected)).toEqual(
+        new Set(['timeline', 'second-sequence']),
+      );
+      expect(context.comment).toBe('both cuts');
+      expect(context.unrelated).toEqual({ keep: true });
+      expect(Object.keys(context.premiereRehearsals as object)).toEqual([
+        'timeline',
+        'second-sequence',
+      ]);
+      const repeated = (await f.request('publish', {
+        item: `${roots[0].id}:ame`,
+        phase: 'publishing',
+        context,
+      })) as Reply;
+      expect(repeated.result.message).toContain('Already submitted once');
+      expect(f.calls.filter((call) => call === 'startQueue')).toHaveLength(
+        startQueue ? 1 : 0,
+      );
+      expect(f.calls.filter((call) => call.startsWith('queue:'))).toHaveLength(
+        2,
+      );
+      expect(
+        Object.keys(repeated.context.premiereRehearsals as object),
+      ).toHaveLength(2);
+    },
+  );
   test('one failed OTIO does not borrow another sequence verification or enqueue its video', async () => {
     const f = batch();
     const { value: roots } = (await f.request('publish_items')) as {

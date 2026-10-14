@@ -1,6 +1,6 @@
 # BUCK5 Premiere UXP panel
 
-For native BUCK5 launch variables, see the [Hybrid add-on setup](docs/HYBRID_ADDON.md). Build the C++ library with Adobe's SDK, then use `bun run dev:hybrid` and load `dist-hybrid/manifest.json` in UDT. Standard and browser builds remain available without the SDK. Native compilation and Premiere acceptance are pending the local SDK setup.
+Native launch discovery is included in all Premiere builds. See the [native add-on setup](docs/HYBRID_ADDON.md) for building the required binaries with Adobe’s SDK. Browser preview remains available without native binaries.
 
 A Bun + Vite + SolidJS + TypeScript panel that connects Premiere to BUCK5 Desktop. Native UXP panel, a browser preview with sample data, and a central plugin config. No CEP bridge, ExtendScript, webview, or local development server inside the shipped plugin.
 
@@ -8,16 +8,16 @@ The [BUCK5 implementation plan](IMPLEMENTATION_PLAN.md) covers the Desktop bridg
 
 ## Quick start
 
-Requirements: Bun 1.3.14+, Premiere Pro 25.6+, and Adobe UXP Developer Tool (UDT), available through Creative Cloud.
+Requirements: Bun 1.3.14+, Premiere Pro 26.2+, and Adobe UXP Developer Tool (UDT), available through Creative Cloud.
 
 ```sh
 bun install --frozen-lockfile
 bun run dev
 ```
 
-After the first build, enable developer mode in Premiere's plugin preferences (restart if requested). In UDT, choose **Add Plugin**, select `dist/manifest.json`, then **Load**. Open **BUCK5** from Premiere's plugin panel menu. Open a project and click **Refresh project** to read its name and active sequence.
+After the first build, enable developer mode in Premiere's plugin preferences (restart if requested). In UDT, choose **Add Plugin**, select `dist/plugin/manifest.json`, then **Load** (or run `bun run reload` with UDT open). Open **BUCK5** from Premiere's plugin panel menu. Open a project and click **Refresh project** to read its name and active sequence.
 
-`bun run dev` watches and writes files to `dist/`. Use **Reload** in UDT after a successful rebuild, or UDT's watch/reload feature if available. This intentionally uses a disk build rather than Vite's browser HMR client in UXP. Restart the watch command after editing build or plugin configuration; unload and load the plugin again after manifest changes.
+`bun run dev` watches, writes `dist/plugin/`, and reloads the panel in Premiere through UDT after every successful rebuild (set `BUCK5_NO_RELOAD=1` to turn that off). If UDT or Premiere isn't running it just prints a warning. `bun run logs` reloads once and streams the panel's console to your terminal. This intentionally uses a disk build rather than Vite's browser HMR client in UXP. Restart the watch command after editing build or plugin configuration; unload and load the plugin again after manifest changes.
 
 For UI work without Premiere:
 
@@ -30,11 +30,11 @@ Open http://127.0.0.1:5173. The preview notice identifies sample Premiere projec
 ## Connect to BUCK5 Desktop
 
 1. Start BUCK5 Desktop and sign in.
-2. On macOS, run `bun run desktop:discover` from this repository. It identifies the running Desktop process’s actual HTTP and WebSocket ports and writes `connection.local.json`. It does not read or export authentication tokens.
-3. In the panel, choose **Import connection** and select that file. You can also enter the two actual addresses manually and click **Connect**.
-4. Confirm **API**, **Bridge**, and **Tools** are checked and your signed-in name appears. **Verify tool room** performs a read-only request/response through a fresh two-peer bridge room.
+2. Launch Premiere from the production in BUCK5 Desktop. If Premiere is already running, quit it first so it inherits the current launch environment.
+3. Open the BUCK5 panel. It automatically reads the API and bridge endpoints and production context from the native launch adapter and connects.
+4. Advanced / Diagnostics contains connection status, a tool-room check, and optional manual/import overrides for debugging.
 
-The panel saves only endpoint addresses in its private UXP data folder and reconnects when reopened. Desktop currently changes its ports after a restart: rerun discovery and import the new file when that happens. Automatic production discovery requires a future Desktop-provided handoff; the panel does not scan arbitrary ports or guess “API port + 1”. On Windows, enter the addresses supplied by Desktop; the macOS discovery helper is not portable.
+The API client is owned by `@buck5/uxp-client`, this repository's UXP-compatible adaptation of `@buck5/client`. Desktop assigns dynamic ports and provides `BUCK5_DAEMON_HOST` and `BUCK5_BRIDGE_URL` at launch; the upstream bridge transport itself requires a URL, and Desktop's Tauri discovery commands cannot run inside Premiere. Fresh launch endpoints take precedence over saved diagnostic overrides. After restarting Desktop, quit Premiere and relaunch it through BUCK5 to inherit the new ports. The panel does not guess ports. Every Premiere build includes the native add-on and manifest v6.
 
 All accepted addresses are normalized to `localhost`. Native tests found that `127.0.0.1` did not match the permission allowlist in Premiere 26.5, while `localhost` worked on dynamic ports with a narrow manifest allowlist. The panel never needs an `all` network permission. API and WebSocket ports are separate fields.
 
@@ -52,13 +52,18 @@ Select a Premiere timeline under **Publisher · export preview**, use the launch
 
 | Command | Purpose |
 | --- | --- |
-| `bun run dev` | Watch UXP build; reload through UDT |
+| `bun run dev` | Watch build to `dist/plugin/`; auto-reload in Premiere via UDT |
 | `bun run dev:browser` | Browser preview using mock project data |
-| `bun run build` | Typecheck, build UXP, validate emitted files |
-| `bun run build:browser` | Build standalone preview to `dist-browser/` |
-| `bun run check` | Fresh UXP build, tests, and Biome checks |
+| `bun run reload` | Load `dist/plugin/` into Premiere via UDT |
+| `bun run logs` | Reload, then stream the panel console to the terminal |
+| `bun run build` | Typecheck, build `dist/plugin/`, validate emitted files |
+| `bun run build:browser` | Build standalone preview to `dist/browser/` |
+| `bun run build:native` | Compile the native add-on (needs the Adobe Hybrid SDK) |
+| `bun run test` | Run tests |
+| `bun run check` | Build, tests, and Biome checks |
 | `bun run format` | Apply Biome formatting and safe fixes |
-| `bun run package` | Fresh production build and local CCX archive in `release/` |
+| `bun run package` | Fresh build and CCX archive in `dist/release/` |
+| `bun run clean` | Delete `dist/` |
 | `bun run desktop:discover` | Write the current macOS Desktop endpoint file |
 | `bun run generate:client` | Regenerate all API operations/types and adapt the UXP transport |
 | `bun run compare:client -- /path/to/buck5-client/src/buck-client` | Compare all requests and model types to the original client without network writes |
@@ -116,7 +121,7 @@ To add another Adobe host, supply its own adapter, native external module, and h
 bun run package
 ```
 
-Produces `release/<plugin-id>-<version>.ccx`. It contains the contents of `dist/` at the archive root and excludes source maps. CCX is a ZIP container; this helper creates a local unsigned archive. Adobe recommends UDT's **Package** action, which is also available using the same `dist/manifest.json`. Neither workflow publishes anything. Verify installation through Creative Cloud and meet Adobe's listing/metadata requirements before sharing or submitting it.
+Produces `dist/release/<plugin-id>-<version>.ccx`. It contains the contents of `dist/plugin/` at the archive root and excludes source maps. CCX is a ZIP container; this helper creates a local unsigned archive. Adobe recommends UDT's **Package** action, which is also available using the same `dist/plugin/manifest.json`. Neither workflow publishes anything. Verify installation through Creative Cloud and meet Adobe's listing/metadata requirements before sharing or submitting it.
 
 ## Validation and remaining host checks
 

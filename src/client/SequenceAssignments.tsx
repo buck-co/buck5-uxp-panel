@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/a11y/useSemanticElements: Premiere UXP requires flex rows rather than native HTML tables. */
 /* biome-ignore-all lint/a11y/useFocusableInteractive: Table rows are not interactive; their native form controls provide keyboard focus. */
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import type { SequenceAssignment } from '../publisher/assignments';
 import type { Entity, SequenceInfo } from '../publisher/types';
 
@@ -16,33 +16,15 @@ export default function SequenceAssignments(props: {
     field: 'editId' | 'taskId' | 'version',
     value: string,
   ) => void;
-  apply: () => void;
-  check: () => void;
 }) {
   return (
     <div>
       <div class="card-heading">Sequence assignments</div>
       <p class="connection-message">
         Each sequence has its own destination. Blank version uses the next
-        available version. Assignments stay in this panel until the project
-        changes.
+        available version. Edit and Task assignments are stored on each
+        sequence. Save the Premiere project to keep them on disk.
       </p>
-      <div class="action-row">
-        <button
-          type="button"
-          disabled={props.disabled || !props.sequences.length}
-          onClick={props.apply}
-        >
-          Apply Edit / Task above to all rows
-        </button>
-        <button
-          type="button"
-          disabled={props.disabled || !props.sequences.length}
-          onClick={props.check}
-        >
-          Check destinations
-        </button>
-      </div>
       <div
         role="table"
         aria-label="Sequence publishing assignments"
@@ -137,9 +119,9 @@ export default function SequenceAssignments(props: {
                   }
                 />
               </div>
-              <p class="connection-message">
-                {props.results[sequence.id] ?? 'Needs destination check'}
-              </p>
+              <Show when={props.results[sequence.id]}>
+                {(result) => <p class="connection-message">{result()}</p>}
+              </Show>
             </div>
           )}
         </For>
