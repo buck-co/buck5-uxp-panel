@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
-import config from '../uxp.config';
-import { outputs } from './outputs';
+import config from '../uxp.config.ts';
+import { outputs } from './outputs.ts';
 
 // UXP Developer Tool's CLI socket. UDT must be running; it forwards commands to
 // the connected Premiere. Console output from the panel is only delivered to the
