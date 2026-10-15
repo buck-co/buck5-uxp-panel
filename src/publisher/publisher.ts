@@ -620,7 +620,8 @@ export function attachPublisher(
   session.handle('context', () => {
     const context = {
       host: 'premierepro',
-      full_path: '',
+      // The open .prproj every sequence in this run belongs to.
+      full_path: source.project.path,
       source_path: source.project.path,
       workfileContext: runs[0].workfileContext(),
       project: source.context?.project.name ?? '',

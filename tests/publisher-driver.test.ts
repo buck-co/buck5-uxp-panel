@@ -620,8 +620,10 @@ describe('Desktop Publisher: several sequences', () => {
       },
     );
     const context = (await handlers.get('context')?.(undefined)) as {
+      full_path: string;
       workfileContext: Record<string, unknown>;
     };
+    expect(context.full_path).toBe('/server/production/edit.prproj');
     expect(Object.keys(context.workfileContext)).toEqual([
       'project',
       'edit',
