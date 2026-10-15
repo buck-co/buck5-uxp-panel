@@ -617,15 +617,23 @@ export function attachPublisher(
       'Validate checks every selected sequence. Publish saves the project once, then exports OTIO and queues independent MOV and MP4 exports per sequence. Aquarium uploads are skipped. A failure stops later exports; already queued jobs remain in Media Encoder.',
     features: { comments: false, thumbnails: false },
   }));
-  session.handle('context', () => ({
-    host: 'premierepro',
-    full_path: '',
-    source_path: source.project.path,
-    workfileContext: runs[0].workfileContext(),
-    project: source.context?.project.name ?? '',
-    project_id: source.context?.project.id ?? '',
-    rehearsal: !options.aquarium,
-  }));
+  session.handle('context', () => {
+    const context = {
+      host: 'premierepro',
+      full_path: '',
+      source_path: source.project.path,
+      workfileContext: runs[0].workfileContext(),
+      project: source.context?.project.name ?? '',
+      project_id: source.context?.project.id ?? '',
+      rehearsal: !options.aquarium,
+    };
+    // The HostContext Desktop receives; needed while diagnosing Desktop 0.13.26.
+    console.info(
+      '[BUCK5 Publisher] context_response',
+      JSON.stringify(context, null, 2),
+    );
+    return context;
+  });
   session.handle('is_saved', () => ({ value: false }));
   session.handle('has_filename', async () => {
     open();
