@@ -7,7 +7,6 @@
       "!native/sdk",
       "!bun.lock",
       "!.local",
-      "!vendor",
       "!packages/buck5-uxp-client/src/generated",
       "!packages/buck5-uxp-client/schema"
     ]

@@ -11,12 +11,29 @@ import type {
   LaunchContext,
   StartupSettings,
 } from '../connection/launch-context';
+import { reviewEncoder } from '../publisher/review';
 import Icon from './Icon';
+import PanelAction from './PanelAction';
 import Publisher from './Publisher';
-import Workfiles from './Workfiles';
 
 export default function ConnectionCard() {
   const [advanced, setAdvanced] = createSignal(false);
+  const [encoderStatus, setEncoderStatus] = createSignal('');
+  async function toggleDiagnostics() {
+    const visible = setAdvanced(!advanced());
+    if (!visible || import.meta.env.MODE === 'browser') return;
+    setEncoderStatus('Checking MP4 encoder…');
+    try {
+      // Same preflight as production, without starting a review job.
+      await reviewEncoder();
+      if (!disposed) setEncoderStatus('BUCK FFmpeg 8.1.2 · Tools available');
+    } catch (cause) {
+      if (!disposed)
+        setEncoderStatus(
+          cause instanceof Error ? cause.message : String(cause),
+        );
+    }
+  }
   const [apiUrl, setApiUrl] = createSignal('');
   const [bridgeUrl, setBridgeUrl] = createSignal('');
   const [launchContext, setLaunchContext] = createSignal<LaunchContext | null>(
@@ -131,9 +148,30 @@ export default function ConnectionCard() {
   };
   return (
     <>
+      <div class="panel-header">
+        <h1>BUCK5</h1>
+        <p class="dock-project">
+          {launchContext()?.projectName ?? 'Premiere Pro'}
+        </p>
+        <PanelAction
+          class="connection-link"
+          label="Advanced / Diagnostics"
+          pressed={advanced()}
+          onClick={() => void toggleDiagnostics()}
+        >
+          <span class={`status-dot status-${phase()}`} />
+          {advanced()
+            ? 'Close diagnostics'
+            : phase() === 'connected'
+              ? 'Connected'
+              : 'Advanced / Diagnostics'}
+        </PanelAction>
+      </div>
       <div
         class={
-          phase() === 'connected' ? 'panel-body' : 'panel-body connect-screen'
+          phase() === 'connected' && !advanced()
+            ? 'panel-body dock-body'
+            : 'panel-body connect-screen'
         }
       >
         <Show when={phase() !== 'connected'}>
@@ -145,6 +183,9 @@ export default function ConnectionCard() {
           </p>
         </Show>
         <Show when={advanced()}>
+          <Show when={encoderStatus()}>
+            <p class="connection-message">{encoderStatus()}</p>
+          </Show>
           <Show when={source() === 'environment'}>
             <p class="connection-message">
               Connection from Premiere’s BUCK5 launch.
@@ -242,16 +283,6 @@ export default function ConnectionCard() {
             </p>
           </div>
         </Show>
-        <div class="action-row">
-          <button
-            type="button"
-            class="button-quiet"
-            aria-expanded={advanced()}
-            onClick={() => setAdvanced(!advanced())}
-          >
-            Advanced / Diagnostics
-          </button>
-        </div>
         <Show when={advanced()}>
           <div class="action-row connection-actions">
             <button
@@ -285,10 +316,6 @@ export default function ConnectionCard() {
         <Show when={phase() === 'connected'}>
           <Publisher connection={connection} launchContext={launchContext()} />
           <Show when={advanced()}>
-            <Workfiles
-              connection={connection}
-              launchContext={launchContext()}
-            />
             <div class="action-row">
               <button
                 type="button"
@@ -301,15 +328,17 @@ export default function ConnectionCard() {
           </Show>
         </Show>
       </div>
-      <div class="status-bar" role="status">
-        <span class={`status-dot status-${phase()}`} />
-        <span class="status-text">
-          {phase() === 'connected' && userName()
-            ? `Connected as ${userName()}`
-            : state().message}
-        </span>
-        <span class="version">v{pkg.version}</span>
-      </div>
+      <Show when={advanced() || phase() !== 'connected'}>
+        <div class="status-bar" role="status">
+          <span class={`status-dot status-${phase()}`} />
+          <span class="status-text">
+            {phase() === 'connected' && userName()
+              ? `Connected as ${userName()}`
+              : state().message}
+          </span>
+          <span class="version">v{pkg.version}</span>
+        </div>
+      </Show>
     </>
   );
 }

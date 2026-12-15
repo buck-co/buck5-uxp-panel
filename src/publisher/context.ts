@@ -1,4 +1,8 @@
-import { type Client, postAdvancedTraverseByKey } from '@buck5/uxp-client';
+import {
+  type Client,
+  postAdvancedTraverseByKey,
+  postTemplatesResolve,
+} from '@buck5/uxp-client';
 import type { LaunchContext } from '../connection/launch-context';
 import { resolveMappingContext } from './assignments';
 import type { EditContext, Entity, PublisherEdit } from './types';
@@ -102,6 +106,23 @@ export function normalizeEdits(
 }
 
 export const contextApi = {
+  /**
+   * Whether BUCK5 resolves `path` against a template, the same check Desktop's
+   * Publisher makes on HostContext `full_path`. A miss is HTTP 200 with only
+   * `{ message }`, so success means an `output` object came back.
+   */
+  async templateResolves(client: Client, path: string): Promise<boolean> {
+    try {
+      const { data } = await postTemplatesResolve({
+        client,
+        body: { inputPath: path },
+      });
+      const output = (data as { output?: unknown } | undefined)?.output;
+      return !!output && typeof output === 'object' && !Array.isArray(output);
+    } catch {
+      return false;
+    }
+  },
   async versions(client: Client, task: string): Promise<number[]> {
     const { data } = await postAdvancedTraverseByKey({
       client,
@@ -200,6 +221,7 @@ export const contextApi = {
       context.project,
       await this.edits(client, context.project.id),
       {
+        creativeId: context.editGroup?.id ?? null,
         editId: context.edit.id,
         taskId: context.task.id,
       },

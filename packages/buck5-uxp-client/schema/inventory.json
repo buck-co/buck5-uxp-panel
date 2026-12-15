@@ -1,11 +1,16 @@
 {
   "generator": "@hey-api/openapi-ts@0.98.2",
-  "sha256": "c1b36da1f59953537ceb447b5b0cf23c3ca28646296faafffc9c90210a0fbfdf",
+  "sha256": "30c32499f5f63bc44391880851171ebb01b87786150c90dd8e95f3ac802984f5",
   "operations": [
     {
       "path": "/addons",
       "method": "get",
       "operationId": "GetAddons"
+    },
+    {
+      "path": "/addons",
+      "method": "post",
+      "operationId": "PostAddons"
     },
     {
       "path": "/addons/{addon_id}",
@@ -53,11 +58,6 @@
       "operationId": "GetAssetsByAssetIdPublishfiles"
     },
     {
-      "path": "/assets/{asset_id}/presets",
-      "method": "get",
-      "operationId": "GetAssetsByAssetIdPresets"
-    },
-    {
       "path": "/auth/whoami",
       "method": "get",
       "operationId": "GetAuthWhoami"
@@ -66,6 +66,11 @@
       "path": "/auth/profile",
       "method": "get",
       "operationId": "GetAuthProfile"
+    },
+    {
+      "path": "/auth/refresh",
+      "method": "post",
+      "operationId": "PostAuthRefresh"
     },
     {
       "path": "/auth/license",
@@ -86,6 +91,31 @@
       "path": "/bots/{key}/signin",
       "method": "post",
       "operationId": "PostBotsByKeySignin"
+    },
+    {
+      "path": "/buck5apps",
+      "method": "get",
+      "operationId": "GetBuck5Apps"
+    },
+    {
+      "path": "/buck5apps",
+      "method": "post",
+      "operationId": "PostBuck5Apps"
+    },
+    {
+      "path": "/buck5apps/{app_id}",
+      "method": "get",
+      "operationId": "GetBuck5AppsByAppId"
+    },
+    {
+      "path": "/buck5apps/{app_id}",
+      "method": "patch",
+      "operationId": "PatchBuck5AppsByAppId"
+    },
+    {
+      "path": "/buck5apps/{app_id}",
+      "method": "delete",
+      "operationId": "DeleteBuck5AppsByAppId"
     },
     {
       "path": "/colormanagement",
@@ -128,6 +158,31 @@
       "operationId": "GetDeadline-Repositories"
     },
     {
+      "path": "/departments/{department_id}",
+      "method": "get",
+      "operationId": "GetDepartmentsByDepartmentId"
+    },
+    {
+      "path": "/departments/{department_id}",
+      "method": "patch",
+      "operationId": "PatchDepartmentsByDepartmentId"
+    },
+    {
+      "path": "/departments/{department_id}",
+      "method": "delete",
+      "operationId": "DeleteDepartmentsByDepartmentId"
+    },
+    {
+      "path": "/departments/{department_id}/members",
+      "method": "post",
+      "operationId": "PostDepartmentsByDepartmentIdMembers"
+    },
+    {
+      "path": "/departments/{department_id}/members",
+      "method": "delete",
+      "operationId": "DeleteDepartmentsByDepartmentIdMembers"
+    },
+    {
       "path": "/libraries/{library_id}",
       "method": "get",
       "operationId": "GetLibrariesByLibraryId"
@@ -153,6 +208,26 @@
       "operationId": "PostLibrariesByLibraryIdAssets"
     },
     {
+      "path": "/media/{media_id}",
+      "method": "get",
+      "operationId": "GetMediaByMediaId"
+    },
+    {
+      "path": "/media/{media_id}/download",
+      "method": "get",
+      "operationId": "GetMediaByMediaIdDownload"
+    },
+    {
+      "path": "/media/{media_id}/comments",
+      "method": "get",
+      "operationId": "GetMediaByMediaIdComments"
+    },
+    {
+      "path": "/media/{media_id}/comments",
+      "method": "post",
+      "operationId": "PostMediaByMediaIdComments"
+    },
+    {
       "path": "/milestones/{milestone_id}",
       "method": "get",
       "operationId": "GetMilestonesByMilestoneId"
@@ -168,9 +243,44 @@
       "operationId": "PatchMilestonesByMilestoneId"
     },
     {
+      "path": "/playlists/{playlist_id}",
+      "method": "get",
+      "operationId": "GetPlaylistsByPlaylistId"
+    },
+    {
+      "path": "/playlists/{playlist_id}",
+      "method": "patch",
+      "operationId": "PatchPlaylistsByPlaylistId"
+    },
+    {
+      "path": "/playlists/{playlist_id}",
+      "method": "delete",
+      "operationId": "DeletePlaylistsByPlaylistId"
+    },
+    {
+      "path": "/playlists/{playlist_id}/media",
+      "method": "get",
+      "operationId": "GetPlaylistsByPlaylistIdMedia"
+    },
+    {
+      "path": "/playlists/{playlist_id}/items",
+      "method": "post",
+      "operationId": "PostPlaylistsByPlaylistIdItems"
+    },
+    {
+      "path": "/oidc/url",
+      "method": "get",
+      "operationId": "GetOidcUrl"
+    },
+    {
       "path": "/organisations",
       "method": "get",
       "operationId": "GetOrganisations"
+    },
+    {
+      "path": "/presets",
+      "method": "get",
+      "operationId": "GetPresets"
     },
     {
       "path": "/presets/{preset_id}",
@@ -213,6 +323,16 @@
       "operationId": "PostProjects"
     },
     {
+      "path": "/projects/{project_id}/presets",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdPresets"
+    },
+    {
+      "path": "/projects/{project_id}/task-statuses",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdTask-Statuses"
+    },
+    {
       "path": "/projects/{project_id}/path/{item_id}",
       "method": "get",
       "operationId": "GetProjectsByProjectIdPathByItemId"
@@ -243,6 +363,11 @@
       "operationId": "PostProjectsByProjectIdUnarchive"
     },
     {
+      "path": "/projects/{project_id}/buck5apps",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdBuck5Apps"
+    },
+    {
       "path": "/projects/{project_id}/colormanagement",
       "method": "get",
       "operationId": "GetProjectsByProjectIdColormanagement"
@@ -256,6 +381,36 @@
       "path": "/projects/{project_id}/colormanagement",
       "method": "delete",
       "operationId": "DeleteProjectsByProjectIdColormanagement"
+    },
+    {
+      "path": "/projects/{project_id}/departments",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdDepartments"
+    },
+    {
+      "path": "/projects/{project_id}/departments",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdDepartments"
+    },
+    {
+      "path": "/projects/{project_id}/folder-structure",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdFolder-Structure"
+    },
+    {
+      "path": "/projects/{project_id}/folder-structure",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdFolder-Structure"
+    },
+    {
+      "path": "/projects/{project_id}/folder-structure",
+      "method": "patch",
+      "operationId": "PatchProjectsByProjectIdFolder-Structure"
+    },
+    {
+      "path": "/projects/{project_id}/folder-structure",
+      "method": "delete",
+      "operationId": "DeleteProjectsByProjectIdFolder-Structure"
     },
     {
       "path": "/projects/{project_id}/libraries",
@@ -276,6 +431,16 @@
       "path": "/projects/{project_id}/milestones",
       "method": "post",
       "operationId": "PostProjectsByProjectIdMilestones"
+    },
+    {
+      "path": "/projects/{project_id}/playlists",
+      "method": "post",
+      "operationId": "PostProjectsByProjectIdPlaylists"
+    },
+    {
+      "path": "/projects/{project_id}/playlists",
+      "method": "get",
+      "operationId": "GetProjectsByProjectIdPlaylists"
     },
     {
       "path": "/projects/{project_id}/sequences",
@@ -453,14 +618,14 @@
       "operationId": "GetShotsByShotIdPublishfiles"
     },
     {
-      "path": "/shots/{shot_id}/presets",
-      "method": "get",
-      "operationId": "GetShotsByShotIdPresets"
-    },
-    {
       "path": "/software/",
       "method": "get",
       "operationId": "GetSoftware"
+    },
+    {
+      "path": "/software/",
+      "method": "post",
+      "operationId": "PostSoftware"
     },
     {
       "path": "/software/{software_id}",
@@ -478,9 +643,29 @@
       "operationId": "PatchSoftwareBySoftwareId"
     },
     {
+      "path": "/software/versions/{version_id}",
+      "method": "get",
+      "operationId": "GetSoftwareVersionsByVersionId"
+    },
+    {
+      "path": "/software/versions/{version_id}",
+      "method": "delete",
+      "operationId": "DeleteSoftwareVersionsByVersionId"
+    },
+    {
+      "path": "/software/versions/{version_id}",
+      "method": "patch",
+      "operationId": "PatchSoftwareVersionsByVersionId"
+    },
+    {
       "path": "/software/{software_id}/versions",
       "method": "get",
       "operationId": "GetSoftwareBySoftwareIdVersions"
+    },
+    {
+      "path": "/software/{software_id}/versions",
+      "method": "post",
+      "operationId": "PostSoftwareBySoftwareIdVersions"
     },
     {
       "path": "/software/{software_id}/license",
@@ -501,6 +686,11 @@
       "path": "/softwareconfigs",
       "method": "get",
       "operationId": "GetSoftwareconfigs"
+    },
+    {
+      "path": "/softwareconfigs",
+      "method": "post",
+      "operationId": "PostSoftwareconfigs"
     },
     {
       "path": "/softwareconfigs/{config_id}",
@@ -531,6 +721,11 @@
       "path": "/softwareconfigs/{config_id}/icon",
       "method": "get",
       "operationId": "GetSoftwareconfigsByConfigIdIcon"
+    },
+    {
+      "path": "/tasks/sort",
+      "method": "post",
+      "operationId": "PostTasksSort"
     },
     {
       "path": "/tasks/{task_id}",
@@ -578,6 +773,16 @@
       "operationId": "PostTasksByTaskIdComments"
     },
     {
+      "path": "/tasks/{task_id}/versions",
+      "method": "get",
+      "operationId": "GetTasksByTaskIdVersions"
+    },
+    {
+      "path": "/tasks/{task_id}/versions",
+      "method": "post",
+      "operationId": "PostTasksByTaskIdVersions"
+    },
+    {
       "path": "/tasks/{task_id}/publishfiles",
       "method": "get",
       "operationId": "GetTasksByTaskIdPublishfiles"
@@ -586,6 +791,31 @@
       "path": "/tasks/{task_id}/publishfiles",
       "method": "post",
       "operationId": "PostTasksByTaskIdPublishfiles"
+    },
+    {
+      "path": "/versions/{version_id}",
+      "method": "get",
+      "operationId": "GetVersionsByVersionId"
+    },
+    {
+      "path": "/versions/{version_id}",
+      "method": "delete",
+      "operationId": "DeleteVersionsByVersionId"
+    },
+    {
+      "path": "/versions/{version_id}",
+      "method": "patch",
+      "operationId": "PatchVersionsByVersionId"
+    },
+    {
+      "path": "/versions/{version_id}/media",
+      "method": "get",
+      "operationId": "GetVersionsByVersionIdMedia"
+    },
+    {
+      "path": "/versions/{version_id}/upload",
+      "method": "post",
+      "operationId": "PostVersionsByVersionIdUpload"
     },
     {
       "path": "/wiki/{wiki_id}",
@@ -723,6 +953,11 @@
       "operationId": "DeleteAdvancedItemsByKeyPermissions"
     },
     {
+      "path": "/items/{key}/upload",
+      "method": "post",
+      "operationId": "PostItemsByKeyUpload"
+    },
+    {
       "path": "/advanced/items/{key}/thumbnail",
       "method": "post",
       "operationId": "PostAdvancedItemsByKeyThumbnail"
@@ -746,6 +981,11 @@
       "path": "/advanced/domain/licenses",
       "method": "get",
       "operationId": "GetAdvancedDomainLicenses"
+    },
+    {
+      "path": "/advanced/domain/status",
+      "method": "get",
+      "operationId": "GetAdvancedDomainStatus"
     }
   ]
 }

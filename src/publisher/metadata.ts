@@ -1,10 +1,21 @@
 import type { SequenceEditMapping } from './assignments';
 
+export const BUCK5_CREATIVE_KEY_METADATA = 'Buck5CreativeKey';
 export const BUCK5_EDIT_KEY_METADATA = 'Buck5EditKey';
 export const BUCK5_TASK_KEY_METADATA = 'Buck5TaskKey';
 export const PROJECT_METADATA_NS =
   'http://ns.adobe.com/premierePrivateProjectMetaData/1.0/';
-const fields = [BUCK5_EDIT_KEY_METADATA, BUCK5_TASK_KEY_METADATA];
+/** Mapping key → Premiere project metadata field and its schema label. */
+const columns = [
+  {
+    key: 'creativeId',
+    field: BUCK5_CREATIVE_KEY_METADATA,
+    label: 'Buck5 Creative Key',
+  },
+  { key: 'editId', field: BUCK5_EDIT_KEY_METADATA, label: 'Buck5 Edit Key' },
+  { key: 'taskId', field: BUCK5_TASK_KEY_METADATA, label: 'Buck5 Task Key' },
+] as const;
+const fields = columns.map((column) => column.field);
 
 export interface MetadataSequence {
   guid: { toString(): string };
@@ -50,7 +61,11 @@ function mapping(packet: XMPPacket): SequenceEditMapping {
     const value = packet.getProperty(PROJECT_METADATA_NS, field)?.value;
     return value == null || String(value).trim() === '' ? null : String(value);
   };
-  return { editId: read(fields[0]), taskId: read(fields[1]) };
+  return {
+    creativeId: read(BUCK5_CREATIVE_KEY_METADATA),
+    editId: read(BUCK5_EDIT_KEY_METADATA),
+    taskId: read(BUCK5_TASK_KEY_METADATA),
+  };
 }
 
 /** Lazy injected runtime keeps native modules out of the browser and unit tests. */
@@ -65,10 +80,10 @@ export function createSequenceMetadata(
         if (typeof api.Constants?.MetadataType?.TEXT !== 'number')
           throw new Error('Premiere text metadata is unavailable.');
         const unconfirmed: string[] = [];
-        for (const [index, field] of fields.entries()) {
+        for (const { field, label } of columns) {
           const created = await api.Metadata.addPropertyToProjectMetadataSchema(
             field,
-            index === 0 ? 'Buck5 Edit Key' : 'Buck5 Task Key',
+            label,
             api.Constants.MetadataType.TEXT,
           );
           // Adobe does not document false as a duplicate-field result. Permit
@@ -151,16 +166,14 @@ export function createSequenceMetadata(
             );
             if (!value.assignment.editId && value.assignment.taskId)
               throw new Error('A Task mapping requires an Edit.');
-            packet.setProperty(
-              PROJECT_METADATA_NS,
-              fields[0],
-              value.assignment.editId ?? '',
-            );
-            packet.setProperty(
-              PROJECT_METADATA_NS,
-              fields[1],
-              value.assignment.taskId ?? '',
-            );
+            if (!value.assignment.creativeId && value.assignment.editId)
+              throw new Error('An Edit mapping requires a Creative.');
+            for (const { key, field } of columns)
+              packet.setProperty(
+                PROJECT_METADATA_NS,
+                field,
+                value.assignment[key] ?? '',
+              );
             prepared.push({ ...value, item, packet: packet.serialize() });
           }
           await bound(api, premiereProjectId, expectedPath);
@@ -186,7 +199,7 @@ export function createSequenceMetadata(
                     fields,
                   ),
                 );
-            }, 'Set Publisher Edit Mapping');
+            }, 'Set Publisher Creative/Edit Mapping');
           });
           if (!committed)
             throw new Error('Premiere did not commit the sequence mapping.');
@@ -196,8 +209,9 @@ export function createSequenceMetadata(
             );
             const stored = mapping(packet);
             if (
-              stored.editId !== (entry.assignment.editId || null) ||
-              stored.taskId !== (entry.assignment.taskId || null) ||
+              columns.some(
+                ({ key }) => stored[key] !== (entry.assignment[key] || null),
+              ) ||
               unconfirmed.some(
                 (field) =>
                   !packet.doesPropertyExist(PROJECT_METADATA_NS, field),

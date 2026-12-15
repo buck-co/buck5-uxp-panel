@@ -30,3 +30,5 @@ export const rehearsalHost: PublishHost = {
   otio: unavailable,
   queue: unavailable,
 };
+
+export const reviewEncoder = unavailable;

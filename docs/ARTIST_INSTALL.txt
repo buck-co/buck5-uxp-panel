@@ -1,0 +1,39 @@
+BUCK5 Beta for Premiere Pro on macOS
+Internal test • Real server exports
+
+Install
+
+1. Save your work and quit Premiere. Have Creative Cloud Desktop signed
+   in with your studio account. Use Premiere Pro 26.3 or newer and the
+   matching Adobe Media Encoder for automatic queue start.
+2. Copy the .ccx file from the approved BUCK distribution folder to
+   your Mac. Double-click it and review the Creative Cloud prompt.
+   Confirm the plugin is BUCK5 Beta before choosing Install. Creative
+   Cloud may flag that the installer comes from outside Marketplace.
+   If blocked by security or IT policy, stop and contact Pipeline.
+3. Mount the BUCK server. Launch Premiere from BUCK5 Desktop for your
+   test project. Open Window > UXP Plugins > BUCK5 Beta. Verify that
+   the panel is connected to the right project.
+
+Before exporting
+
+Use an approved test project. Export saves a NEW version of the
+Premiere project and writes real files to the mapped server folders.
+The beta creates no Aquarium records or uploads.
+
+Check Media Encoder first. Automatic start runs the entire queue,
+including any other waiting jobs. Turn it off in Edit mappings if needed.
+Check the mapping, filename, range, version and ProRes preset for every
+sequence. In Desktop Publisher, leave Check dependencies on for a media
+and proxy scan. Uncheck Export MP4 to skip a review. OTIO and MOV are
+required. Watch the Premiere panel for FFmpeg progress.
+
+If start fails, start the existing jobs manually in Media Encoder.
+Use Retry in the same Desktop Publisher session. Avoid duplicate jobs.
+Send Pipeline the exact error, sequence name, versions and destination
+if problems continue. Do not delete existing output files.
+
+Update or remove
+
+Quit Premiere and install the newer approved .ccx the same way.
+To remove BUCK5 Beta, use Manage Plugins in Creative Cloud Desktop.

@@ -1,8 +1,49 @@
+# Publisher history
+
+**Current workflow** — follow the [Publish pilot guide](PUBLISH_PILOT.md). The dated notes below describe prior versions. Rehearsal currently produces MOV and OTIO. Production also makes an MP4 with FFmpeg and requires both Version attachments.
+
 # Publisher: sequence preview and test export
+
+## Production publish — 2026-12-07
+
+The Publisher card has a **Rehearsal / Publish to Aquarium** choice. Rehearsal is unchanged: local OTIO, MOV and MP4, no Aquarium writes. Publish to Aquarium follows the Python Nuke/Maya publisher (`pipeline-buck5`, `buck5_apps.publisher`): Desktop runs the phases, and the panel answers each `publish` request.
+
+Steps per sequence (`src/publisher/publisher.ts`). Desktop runs every item phase by phase, so all sequences queue their renders before any of them waits:
+
+| Phase | Step | What happens |
+| --- | --- | --- |
+| validating | selection, dependencies, destination | As in the rehearsal. Existing outputs fail unless Desktop's **Overwrite** is ticked; with it, they are deleted just before export. |
+| publishing | otio, ame, preview | OTIO export, then MOV and MP4 queued in Media Encoder. |
+| finalizing | render | Waits until Media Encoder reports each file complete, or its size stops changing for 30 s (polled every 5 s, gives up after 4 h). |
+| finalizing | register | `POST /tasks/{task}/publishfiles?group=<creative>_<edit>_<task>` once each for MOV, MP4 and OTIO at their render paths, with the version, `BUCK_SOFTWARE_ID` and Desktop's comment. |
+| finalizing | version | `POST /tasks/{task}/versions`, then `POST /versions/{id}/upload` for the MP4 and OTIO. Reported **skipped** while the daemon answers 404 (no route yet); the PublishFiles stay registered. |
+| finalizing | finish | Summary. |
+| finalizing | Workfile — Save next version | One row for the batch, run last: Save As `<name>_v<N+1>.prproj` in the workfile folder, like Nuke's version-up. Untick it in Desktop to stay on the current version. Only workfiles under `Production/edits` are supported. |
+
+**Recovery record.** Every created PublishFile, Version and upload is recorded in the plugin data folder (`publish-journal.json`). A Desktop Retry, or a new Publisher session for the same files, skips anything already recorded. A partial registration failure lists what succeeded and what to retry.
+
+**Desktop protocol.**
+- `configuration` turns on comments (Publish mode only). Thumbnails stay off because the PublishFile schema has no thumbnail field.
+- `run_action` handles **Open render folder** on each sequence row. This needs the manifest `launchProcess` permission (`extensions: [""]`), so unload and load the plugin again after updating.
+- `has_filename` and `run_action` answer `{value:false}` on failure instead of closing the room.
+- Run state stays in the panel. A context sent back by Desktop is never trusted to skip a step; only `publishComment` and `overwriteFlag` are read from it.
+
+### Shared conventions (Premiere now, Resolve later)
+
+| Item | Value |
+| --- | --- |
+| Render folder | `Production/edits/render/<creative>/<edit>/<task>/<app>/<creative>_<edit>_<task>_v###/` |
+| Workfile | `Production/edits/work/<app>/<task>/<project>_<task>_v###.<ext>` |
+| App shortname | `ppro` (Premiere) |
+| PublishFile group | `<creative>_<edit>_<task>` |
+| Filetypes (to confirm) | MOV `Edit Master`, MP4 `Edit Review`, OTIO `OpenTimelineIO` (`src/publisher/registry.ts`) |
+| Version | Highest of the render folders and the Task's Aquarium Versions, +1; shared by all three files |
+
+The server has no `edits_render` or `edits_work_task` template yet, so both paths are built in the panel. Desktop still receives the nearest template-resolvable folder as `full_path`, plus the explicit `workfileContext` from sequence metadata.
 
 ## Current selection behavior — 2026-09-15
 
-The temporary render mapping uses `/buck/work/current/{Project}/Production/edits/{Edit}/{Task}/ppro/render/{Edit}_{Task}_v###/{Edit}_{Task}_v###.{ext}`. The panel converts the legacy template's structural `Production/shots` category to `Production/edits` and removes the Sequence directory before scanning versions or opening output folders. Other tokens and the platform's mount prefix are retained.
+The render mapping (since 2026-11-12) is `/buck/work/current/{Project}/Production/edits/render/{Creative}/{Edit}/{Task}/ppro/{Creative}_{Edit}_{Task}_v###/{Creative}_{Edit}_{Task}_v###.{ext}`, built locally in `src/publisher/paths.ts`. The Creative is the Aquarium Group under Edits that holds the Edit; each sequence stores its Creative, Edit and Task keys in Premiere project metadata (`Buck5CreativeKey`, `Buck5EditKey`, `Buck5TaskKey`). Versions continue past both existing version folders and the Task's Aquarium Versions. The platform's mount prefix is retained.
 
 Production is read-only from `BUCK_PROJECT`; its key comes from `BUCK_PROJECT_ID` (also accepts `BUCK5_PROJECT_ID`). Missing launch metadata blocks Publisher context selection with a relaunch message. The source workfile cannot override the launch production.
 
@@ -93,9 +134,7 @@ The plugin does not choose an export codec on your behalf, infer Shot context fr
 
 ## Desktop integration
 
-`DesktopConnection.launchTool('Publisher', ...)` creates an isolated bridge room. The preview driver implements `configuration`, `context`, `publish_items`, and `run_action`. It uses a stable project/sequence item ID and supports only the `validating` phase. Other publish phases return a structured failure while preserving the accumulated context. `save_file` returns false; the driver cannot silently save the current project to satisfy Desktop's normal publish preflight.
-
-Desktop automatically resolves `full_path` and replaces `workfileContext`. That behavior would replace an explicitly selected per-sequence Shot/task with the source workfile's task. This preview therefore supplies the chosen `workfileContext`, leaves the auto-resolution input `full_path` empty, and carries the real Premiere path separately in `source_path`. `has_filename` still checks the captured source path. This is an explicit-context preview contract; production Publisher integration should formalize this with Desktop before registration is enabled. Each opened preview retains the selection used at launch; reopen it after changing selections in the panel.
+`DesktopConnection.launchTool('Publisher', ...)` creates an isolated bridge room. The driver handles `configuration`, `context`, `is_saved`, `has_filename`, `save_file`, `publish_items`, `publish` and `run_action`; see [Production publish](#production-publish--2026-12-07). The earlier notes in this section (empty `full_path`, `save_file` returning false, validating-only phases) describe the first preview and are superseded.
 
 ## Evidence
 

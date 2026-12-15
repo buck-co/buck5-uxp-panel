@@ -1,8 +1,10 @@
 # BUCK5 launch environment: Hybrid add-on
 
-The Hybrid build adds `buck5-environment.uxpaddon`, a C++ library exposing `readLaunchEnvironment()`. It reads the environment inherited by Premiere. It does not spawn a shell or inspect the environment of Desktop, Terminal, or the browser preview.
+The Hybrid build adds `buck5-environment-v5.uxpaddon`, a C++ library exposing `readLaunchEnvironment()`. It reads the environment inherited by Premiere. It does not spawn a shell or inspect the environment of Desktop, Terminal, or the browser preview.
 
-Status: source and build integration prepared; SDK compilation and Premiere load/connection acceptance are pending. The C++ environment reader itself can be tested without the SDK.
+The same library exports `reviewJob()` and a `reviewProtocol` marker. The panel checks for `buck-ffmpeg-8.1.2-v5` and the FFmpeg tools when starting an enabled MP4 step. Skipping MP4 requires neither tool. On macOS both ffmpeg and ffprobe must be executable under `/System/Volumes/Data/buck/globalprefs/PIPELINE/Repository/ffmpeg/8.1.2/platform-osx/bin`. Open **Connected** or **Advanced / Diagnostics** and look for **BUCK FFmpeg 8.1.2 · Tools available** to check the loaded library without rendering. This check confirms the helper and tool paths. The server copy is verified for each requested MP4. The encoder writes frame counts to a per-job progress file in its private temporary workspace. Nonnegative poll values are frame counts. Negative codes indicate checking the master (-1), verifying the review (-2), copying and checking bytes (-3), and successful completion (-4).
+
+Premiere can retain the previous native library across a panel reload. For incompatible native changes, update the add-on filename in `src/connection/native-addon.ts` and the protocol in both the panel and C++ exports. Rebuild the native add-on for each target before packaging.
 
 ## Build on macOS
 
@@ -61,7 +63,7 @@ Host acceptance, without saving/exporting any project:
 1. Launch Premiere through BUCK5 with the five variables set.
 2. Load `dist/plugin/manifest.json`. Confirm “Connection from Premiere’s BUCK5 launch” and the expected production/software values.
 3. Confirm addresses match the launch and API, Bridge, and Tools connect without importing a file.
-4. In the UDT console evaluate `(await require('buck5-environment.uxpaddon')).readLaunchEnvironment()`. Only the allowed BUCK launch keys should be present. `BUCK5_PROJECT_ID` is accepted as an alias for `BUCK_PROJECT_ID`; conflicting values are rejected.
+4. In the UDT console evaluate `(await require('buck5-environment-v5.uxpaddon')).readLaunchEnvironment()`. Only the allowed BUCK launch keys should be present. `BUCK5_PROJECT_ID` is accepted as an alias for `BUCK_PROJECT_ID`; conflicting values are rejected.
 5. Launch Premiere without inherited BUCK5 values and verify saved/manual connection works.
 
 ## Distribution

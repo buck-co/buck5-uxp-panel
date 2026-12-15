@@ -1,0 +1,3 @@
+# BUCK's internal registry publishes the shared BUCK5 packages.
+[install.scopes]
+"@buck5" = "http://verdaccio.pipeline.nyc.k8s.buck.local/"

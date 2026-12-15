@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createClient } from '@buck5/uxp-client';
 import {
+  changeCreative,
   changeEdit,
+  creativesOf,
   resolveMappingContext,
   restoreSequenceMapping,
 } from '../src/publisher/assignments';
@@ -95,37 +97,109 @@ test('missing and ambiguous Groups are excluded with diagnostics', () => {
 });
 test('restore uses IDs; stale tasks clear independently and changed Edits always clear Task', () => {
   const edits = normalizeEdits([raw]);
+  const mapping = (creativeId: string | null, editId: string, taskId: string) =>
+    ({ creativeId, editId, taskId }) as const;
   expect(
-    restoreSequenceMapping(edits, { editId: 'edit1', taskId: 'task1' }),
-  ).toEqual({ editId: 'edit1', taskId: 'task1' });
+    restoreSequenceMapping(edits, mapping('group1', 'edit1', 'task1')),
+  ).toEqual({ creativeId: 'group1', editId: 'edit1', taskId: 'task1' });
   expect(
-    restoreSequenceMapping(edits, { editId: 'edit1', taskId: 'stale' }),
-  ).toEqual({ editId: 'edit1', taskId: null });
+    restoreSequenceMapping(edits, mapping('group1', 'edit1', 'stale')),
+  ).toEqual({ creativeId: 'group1', editId: 'edit1', taskId: null });
   expect(
-    restoreSequenceMapping(edits, { editId: 'stale', taskId: 'task1' }),
-  ).toEqual({ editId: null, taskId: null });
-  expect(changeEdit('new')).toEqual({ editId: 'new', taskId: null });
+    restoreSequenceMapping(edits, mapping('group1', 'stale', 'task1')),
+  ).toEqual({ creativeId: 'group1', editId: null, taskId: null });
+  expect(changeEdit('group1', 'new')).toEqual({
+    creativeId: 'group1',
+    editId: 'new',
+    taskId: null,
+  });
+  expect(changeCreative('group2')).toEqual({
+    creativeId: 'group2',
+    editId: null,
+    taskId: null,
+  });
   edits[0].name = 'Renamed';
   expect(
-    resolveMappingContext(project, edits, { editId: 'edit1', taskId: 'task1' })
+    resolveMappingContext(project, edits, mapping('group1', 'edit1', 'task1'))
       .edit.name,
   ).toBe('Renamed');
   expect(() =>
-    resolveMappingContext(project, edits, {
-      editId: 'edit1',
-      taskId: 'foreign',
-    }),
+    resolveMappingContext(
+      project,
+      edits,
+      mapping('group1', 'edit1', 'foreign'),
+    ),
   ).toThrow('belonging');
+});
+test('Creatives come from Edit Groups; an Edit must belong to its Creative', () => {
+  const edits = normalizeEdits([
+    raw,
+    {
+      editKey: 'edit2',
+      editName: 'Teaser',
+      editGroup: [{ editGroupKey: 'group2', editGroupName: 'Backbone' }],
+      tasks: [{ taskKey: 'task2', taskName: 'Edit' }],
+    },
+    {
+      editKey: 'edit3',
+      editName: 'Cutdown',
+      editGroup: [{ editGroupKey: 'group1', editGroupName: 'Campaign' }],
+      tasks: [],
+    },
+  ]);
+  expect(creativesOf(edits)).toEqual([
+    { id: 'group1', name: 'Campaign', type: 'Group' },
+    { id: 'group2', name: 'Backbone', type: 'Group' },
+  ]);
+  // An Edit from another Creative is dropped, keeping the Creative.
+  expect(
+    restoreSequenceMapping(edits, {
+      creativeId: 'group1',
+      editId: 'edit2',
+      taskId: 'task2',
+    }),
+  ).toEqual({ creativeId: 'group1', editId: null, taskId: null });
+  // An explicit stale Creative must not be silently reassigned.
+  expect(
+    restoreSequenceMapping(edits, {
+      creativeId: 'removed',
+      editId: 'edit2',
+      taskId: 'task2',
+    }),
+  ).toEqual({ creativeId: null, editId: null, taskId: null });
+  const creativeId = null;
+  expect(
+    restoreSequenceMapping(edits, {
+      creativeId,
+      editId: 'edit2',
+      taskId: 'task2',
+    }),
+  ).toEqual({ creativeId: 'group2', editId: 'edit2', taskId: 'task2' });
+  expect(() =>
+    resolveMappingContext(project, edits, {
+      creativeId: 'group1',
+      editId: 'edit2',
+      taskId: 'task2',
+    }),
+  ).toThrow('belonging to this Creative');
+  expect(() =>
+    resolveMappingContext(project, edits, {
+      creativeId: null,
+      editId: 'edit2',
+      taskId: 'task2',
+    }),
+  ).toThrow('Select a Creative');
 });
 test('grouped paths retain app token, names, numeric padding, and existing sanitation', () => {
   const context = resolveMappingContext(project, normalizeEdits([raw]), {
+    creativeId: 'group1',
     editId: 'edit1',
     taskId: 'task1',
   });
   expect(
     `/buck/work/current/ProjectA${renderPathSuffix(context, 'mov', '12')}`,
   ).toBe(
-    '/buck/work/current/ProjectA/Production/edits/Campaign/Main_Edit/Edit/ppro/render/Main_Edit_Edit_v012/Main_Edit_Edit_v012.mov',
+    '/buck/work/current/ProjectA/Production/edits/render/Campaign/Main_Edit/Edit/ppro/Campaign_Main_Edit_Edit_v012/Campaign_Main_Edit_Edit_v012.mov',
   );
   expect(
     renderPathSuffix(
@@ -141,5 +215,5 @@ test('grouped paths retain app token, names, numeric padding, and existing sanit
       'mov',
       '1',
     ),
-  ).toThrow('Group');
+  ).toThrow('Select a Creative');
 });

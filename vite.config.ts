@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import solid from 'vite-plugin-solid';
@@ -5,6 +6,7 @@ import pkg from './package.json' with { type: 'json' };
 import { addonName, hybridAssets } from './scripts/hybrid-assets.ts';
 import { outputs } from './scripts/outputs.ts';
 import { reloadPlugin } from './scripts/udt.ts';
+import { masterFiles } from './src/publisher/masters.ts';
 import config from './uxp.config.ts';
 
 const path = (relative: string) =>
@@ -20,6 +22,14 @@ function uxpAssets(): Plugin {
         this.addWatchFile(path(`./native/build/${binary.fileName}`));
     },
     generateBundle() {
+      for (const name of Object.values(masterFiles)) {
+        const fileName = `presets/${name}`;
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source: readFileSync(path(`./assets/${fileName}`)),
+        });
+      }
       for (const binary of binaries)
         this.emitFile({ type: 'asset', ...binary });
       this.emitFile({
@@ -32,7 +42,7 @@ function uxpAssets(): Plugin {
             name: config.name,
             version: pkg.version,
             main: 'index.html',
-            host: { ...config.host, minVersion: '26.2.0' },
+            host: config.host,
             addon: { name: addonName },
             entrypoints: [{ type: 'panel', ...config.panel }],
             requiredPermissions: {

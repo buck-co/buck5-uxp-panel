@@ -1,13 +1,12 @@
 {
   "name": "buck5-uxp-panel",
-  "version": "0.1.0",
+  "version": "0.2.3",
   "description": "BUCK5 panel for Adobe Premiere Pro (UXP + SolidJS), connecting Premiere to BUCK5 Desktop.",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.14",
   "workspaces": [
-    "packages/*",
-    "vendor/*"
+    "packages/*"
   ],
   "scripts": {
     "dev": "bun --bun vite build --watch --mode development",
@@ -18,6 +17,10 @@
     "build:browser": "bun --bun vite build --mode browser",
     "build:native": "bun scripts/build-native.ts",
     "package": "bun run build && bun scripts/package.ts",
+    "package:beta": "bun run build && bun scripts/package.ts --beta",
+    "release:check": "bun scripts/macos-release.ts check",
+    "release:mac": "bun run package:beta && bun scripts/macos-release.ts notarize",
+    "release:verify": "bun scripts/macos-release.ts verify",
     "clean": "bun -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "check": "bun run build && bun test && bun run lint",
     "test": "bun test",
@@ -34,13 +37,14 @@
     "diag:workfiles": "bun build src/workfiles/diagnostics.ts --target=browser --format=cjs --external=premierepro --external=uxp --outfile=dist/plugin/workfile-check.js"
   },
   "dependencies": {
-    "@buck5/bridge": "workspace:*",
+    "@buck5/bridge": "0.14.5",
     "@buck5/uxp-client": "workspace:*",
     "lucide": "1.52.0",
     "solid-js": "^1.9.9"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.0",
+    "@buck5/ui-theme": "0.14.5",
     "@hey-api/openapi-ts": "0.98.2",
     "@types/bun": "^1.3.0",
     "fflate": "^0.8.2",

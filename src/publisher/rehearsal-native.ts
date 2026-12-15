@@ -4,6 +4,7 @@ import {
   type DependencySequence,
   scanSequenceDependencies,
 } from './dependencies';
+import { prepareEncoder, startEncoder } from './encoder-queue';
 import { boundSequence, publisherHost } from './premiere';
 import type { PublishHost } from './publisher';
 import { createRenderMonitor, type RenderEventAPI } from './render-events';
@@ -22,8 +23,10 @@ declare const require: (name: 'premierepro') => Omit<
   };
   EncoderManager: {
     EVENT_RENDER_COMPLETE: string;
+    EVENT_RENDER_QUEUE?: string;
     getManager(): {
       isAMEInstalled: boolean;
+      launchEncoder?(): Promise<boolean>;
       startBatchEncode?(): Promise<boolean>;
       exportSequence(
         sequence: unknown,
@@ -40,13 +43,14 @@ const renderMonitor = createRenderMonitor(() => require('premierepro'));
 export const rehearsalHost: PublishHost = {
   onRenderComplete: renderMonitor.subscribe,
   ...publisherHost,
-  async startQueue() {
-    const manager = require('premierepro').EncoderManager.getManager();
-    if (typeof manager.startBatchEncode !== 'function')
-      throw new Error(
-        'Starting the AME queue requires Premiere 26.3 or newer. Start the queue manually in Media Encoder.',
-      );
-    return manager.startBatchEncode();
+  prepareQueue(count, closed) {
+    return prepareEncoder(require('premierepro'), count, closed);
+  },
+  startQueue(closed) {
+    return startEncoder(
+      require('premierepro').EncoderManager.getManager(),
+      closed,
+    );
   },
   async capabilities() {
     const api = require('premierepro');
@@ -95,3 +99,5 @@ export const rehearsalHost: PublishHost = {
     );
   },
 };
+
+export { reviewEncoder } from './review';

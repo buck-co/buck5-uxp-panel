@@ -1,9 +1,11 @@
 import { publisherFiles } from '@publisher-files';
 import { publisherHost } from '@publisher-host';
-import { rehearsalHost } from '@rehearsal-host';
+import { rehearsalHost, reviewEncoder } from '@rehearsal-host';
+import { workfileHost } from '@workfile-host';
 import { RefreshCcw } from 'lucide';
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   onCleanup,
@@ -14,21 +16,30 @@ import type { BridgeSession } from '../connection/bridge';
 import type { DesktopConnection } from '../connection/controller';
 import { errorMessage } from '../connection/errors';
 import type { LaunchContext } from '../connection/launch-context';
-import { previewPresetName } from '../publisher/aquarium';
-import {
-  changeEdit,
-  restoreSequenceMapping,
-  type SequenceAssignment,
-} from '../publisher/assignments';
+import { canonicalPath, pathRelativeTo } from '../paths';
+import type { SequenceAssignment } from '../publisher/assignments';
 import { contextApi } from '../publisher/context';
+import { prepareDelivery } from '../publisher/delivery';
 import {
+  assertSelection,
+  type Master,
+  masterFiles,
+  masterLabels,
+  resolveMasters,
+} from '../publisher/masters';
+import {
+  batchDestinations,
+  batchVersion,
   buildPlans,
   buildSequenceRows,
-  defaultPreset,
-  findPreviewPreset,
+  type Destination,
   resolveDestinations,
 } from '../publisher/plan';
-import { attachPublisher } from '../publisher/publisher';
+import {
+  attachPublisher,
+  type ExportProgress,
+  type ProductionOptions,
+} from '../publisher/publisher';
 import { rehearsalBlockers } from '../publisher/readiness';
 import type { RenderCompletion } from '../publisher/render-events';
 import type {
@@ -39,9 +50,12 @@ import type {
   PublisherEdit,
   SourceProject,
 } from '../publisher/types';
-import ExportSettings from './ExportSettings';
+import { saveWorkfileVersion, workfileMinimum } from '../publisher/version-up';
+import ExportSettings, { MasterSwitch } from './ExportSettings';
 import { IconButton } from './Icon';
-import SequenceAssignments from './SequenceAssignments';
+import PanelAction from './PanelAction';
+import SequenceAssignments, { type MappingKey } from './SequenceAssignments';
+import SetupWindow from './SetupWindow';
 
 export default function Publisher(props: {
   connection: DesktopConnection;
@@ -52,9 +66,7 @@ export default function Publisher(props: {
   const [hierarchyReady, setHierarchyReady] = createSignal(false);
   const [context, setContext] = createSignal<Partial<EditContext>>({});
   const [range, setRange] = createSignal<ExportRange>('full');
-  const [startRenderQueue, setStartRenderQueue] = createSignal(false);
-  const [advanced, setAdvanced] = createSignal(false);
-  const [preset, setPreset] = createSignal<PickedFile | null>(null);
+  const [startRenderQueue, setStartRenderQueue] = createSignal(true);
   const [presets, setPresets] = createSignal<PickedFile[]>([]);
 
   const [dependencyRoot, setDependencyRoot] = createSignal<ExportFolder | null>(
@@ -72,107 +84,269 @@ export default function Publisher(props: {
   const [assignments, setAssignments] = createSignal<
     Record<string, SequenceAssignment>
   >({});
-  const assignmentTasks = () =>
-    Object.fromEntries(edits().map((edit) => [edit.id, edit.tasks]));
-  const [assignmentResults, setAssignmentResults] = createSignal<
-    Record<string, string>
-  >({});
-  async function assign(
-    id: string,
-    field: 'editId' | 'taskId' | 'version',
-    value: string,
-  ) {
-    const projectId = source()?.id;
-    await run(async () => {
-      if (source()?.id !== projectId || !hierarchyReady())
-        throw new Error('Refresh Editorial data before mapping.');
-      const row = assignments()[id];
-      if (!row) throw new Error('Sequence is no longer available.');
-      const mapping =
-        field === 'editId'
-          ? changeEdit(value)
-          : { editId: row.editId, taskId: value || null };
-      if (field !== 'version') {
-        const valid = restoreSequenceMapping(edits(), mapping);
-        if (
-          valid.editId !== (mapping.editId || null) ||
-          valid.taskId !== (mapping.taskId || null)
-        )
-          throw new Error(
-            'Select an Edit and Task from the current production.',
-          );
-      }
-      setAssignments((rows) => ({
-        ...rows,
-        [id]: {
-          ...row,
-          [field]: value,
-          ...(field === 'editId' ? { taskId: '' } : {}),
-        },
-      }));
-      setAssignmentResults({});
-      if (field !== 'version') await persistAssignments([id]);
-    });
+  const [editing, setEditing] = createSignal('');
+  const [master, setMaster] = createSignal<Master>('hq');
+  const [overrides, setOverrides] = createSignal<Record<string, Master>>({});
+  const [publishing, setPublishing] = createSignal(false);
+  const [progress, setProgress] = createSignal<ExportProgress | null>(null);
+  const [candidates, setCandidates] = createSignal(
+    new Map<string, Destination>(),
+  );
+  const [minimum, setMinimum] = createSignal(1);
+  const [versionOverride, setVersionOverride] = createSignal<string>();
+  function align(rows: Map<string, Destination>, floor: number) {
+    const choice = batchVersion(rows, floor, versionOverride());
+    const destinations =
+      choice.version === undefined
+        ? new Map<string, Destination>()
+        : batchDestinations(rows, choice.version);
+    return { ...choice, destinations };
   }
-  async function persistAssignments(ids: string[]) {
-    const project = source();
-    if (!project || !publisherHost.saveAssignments) return;
-    const expectedLaunch = launchKey();
-    const expectedGeneration = generation;
-    const isCurrent = () =>
-      !disposed &&
-      source()?.id === project.id &&
-      launchKey() === expectedLaunch &&
-      generation === expectedGeneration;
-    try {
-      await publisherHost.saveAssignments(
-        project.id,
-        ids.map((id) => ({
-          sequenceId: id,
-          assignment: {
-            editId: assignments()[id].editId || null,
-            taskId: assignments()[id].taskId || null,
-          },
-        })),
-        isCurrent,
+  const batch = createMemo(() => align(candidates(), minimum()));
+  const paths = createMemo(() =>
+    Object.fromEntries(
+      Array.from(batch().destinations, ([id, d]) => [id, d.output.path]),
+    ),
+  );
+  const [failures, setFailures] = createSignal<Record<string, string>>({});
+  const [metadataDirty, setMetadataDirty] = createSignal(false);
+  const locked = () => busy() || publishing();
+  const active = () => source()?.sequences.find((s) => s.id === editing());
+  const effective = (id: string) => overrides()[id] ?? master();
+  function changeMaster(value?: Master) {
+    const next = { ...overrides() };
+    if (value) next[editing()] = value;
+    else delete next[editing()];
+    setOverrides(next);
+  }
+  function getSnapshot() {
+    return {
+      rows: assignments(),
+      candidates: candidates(),
+      minimum: minimum(),
+      versionOverride: versionOverride(),
+      failures: failures(),
+      master: master(),
+      overrides: overrides(),
+      range: range(),
+      start: startRenderQueue(),
+      root: dependencyRoot(),
+    };
+  }
+  let original: ReturnType<typeof getSnapshot> | undefined;
+  function setup(id: string) {
+    if (!id || editing() || locked() || !hierarchyReady()) return;
+    original = getSnapshot();
+    setError('');
+    setMessage('');
+    setEditing(id);
+  }
+  function cancel() {
+    if (!original || busy()) return;
+    const saved = original;
+    original = undefined;
+    setAssignments(saved.rows);
+    setCandidates(saved.candidates);
+    setMinimum(saved.minimum);
+    setVersionOverride(saved.versionOverride);
+    setFailures(saved.failures);
+    setMaster(saved.master);
+    setOverrides(saved.overrides);
+    setRange(saved.range);
+    setStartRenderQueue(saved.start);
+    setDependencyRoot(saved.root);
+    setEditing('');
+    setError('');
+    if (metadataDirty()) {
+      setMetadataNotice(
+        'The last save was not verified. Reopen Edit mappings and save again.',
       );
-      if (isCurrent())
-        setMetadataNotice(
-          'Sequence mappings updated in Premiere. Save the project to keep them on disk.',
-        );
-    } catch (error) {
-      console.warn(
-        '[BUCK5 Publisher] Metadata save unavailable',
-        errorMessage(error),
-      );
-      if (isCurrent())
-        setMetadataNotice(
-          `Could not save sequence metadata: ${errorMessage(error)}. Current selections can still be published.`,
-        );
+      void refresh();
     }
   }
-  async function assignedOutputs(materialize = false) {
+  const collisions = createMemo(() => {
+    const seen = new Set<string>();
+    const duplicate = new Set<string>();
+    for (const path of Object.values(paths())) {
+      const key = path.toLowerCase();
+      if (seen.has(key)) duplicate.add(key);
+      seen.add(key);
+    }
+    return duplicate;
+  });
+  function reason(id: string) {
+    const row = assignments()[id];
+    if (!row?.creativeId) return 'Choose Creative';
+    if (!row.editId) return 'Choose Edit';
+    if (!row.taskId) return 'Choose Task';
+    if (failures()[id]) return failures()[id];
+    if (batch().error) return 'Check batch version';
+    const path = paths()[id];
+    if (!path) return 'Checking destination…';
+    if (collisions().has(path.toLowerCase())) return 'Duplicate destination';
+    return '';
+  }
+  const outputLabel = (id: string) =>
+    reason(id) || paths()[id]?.split(/[\\/]/).pop();
+  const blockedId = createMemo(() => selectedIds().find(reason));
+  async function resolve(ids: string[], hierarchy = edits()) {
     const production = context().project;
-    if (!production || !hierarchyReady())
+    if (!production)
       throw new Error('Refresh Editorial data before publishing.');
     return resolveDestinations({
       production,
-      edits: edits(),
+      edits: hierarchy,
       rows: assignments(),
-      ids: selectedIds(),
+      ids,
       sequenceName: (id) =>
         source()?.sequences.find((s) => s.id === id)?.name ?? id,
       versions: (taskId) => contextApi.versions(client(), taskId),
       files: publisherFiles,
-      materialize,
-      onResult: (id, text) =>
-        setAssignmentResults((current) => ({ ...current, [id]: text })),
     });
   }
-  const rehearsalIds = () => selectedIds();
-  const validRehearsalSelection = () =>
-    rehearsalIds().length > 0 &&
-    rehearsalIds().every((id) =>
+  async function preview(id: string) {
+    const row = assignments()[id];
+    const generationAtStart = generation;
+    setCandidates((prev) => {
+      const next = new Map(prev);
+      next.delete(id);
+      return next;
+    });
+    setFailures((prev) => ({ ...prev, [id]: '' }));
+    if (!row?.taskId) return;
+    const current = () =>
+      !disposed &&
+      generationAtStart === generation &&
+      assignments()[id] === row;
+    try {
+      const result = await resolve([id]);
+      const destination = result.get(id);
+      if (current() && destination)
+        setCandidates((prev) => new Map(prev).set(id, destination));
+    } catch (cause) {
+      if (current())
+        setFailures((prev) => ({ ...prev, [id]: errorMessage(cause) }));
+    }
+  }
+  function assign(field: MappingKey, value: string) {
+    const id = editing();
+    const row = assignments()[id];
+    const next = { ...row, [field]: value };
+    if (field === 'creativeId') next.editId = '';
+    if (field !== 'taskId') next.taskId = '';
+    setAssignments((rows) => ({ ...rows, [id]: next }));
+    void preview(id);
+  }
+  async function checkSource(project: SourceProject) {
+    assertSelection(
+      project,
+      await publisherHost.inspect({ selectedOnly: true }),
+    );
+    if (disposed || source() !== project || !hierarchyReady())
+      throw new Error('Refresh selected sequences.');
+  }
+  async function verifyDestinations(
+    project: SourceProject,
+    reviewedVersion?: number,
+  ) {
+    await checkSource(project);
+    const currentEdits = await contextApi.edits(
+      client(),
+      contextApi.launchProject(props.launchContext).id,
+    );
+    const rows = await resolve(selectedIds(), currentEdits);
+    const floor = await workfileMinimum(project.path, publisherFiles);
+    await checkSource(project);
+    const { destinations, error, version } = align(rows, floor);
+    const changed = Array.from(destinations).some(
+      ([id, destination]) => paths()[id] !== destination.output.path,
+    );
+    // A higher manual choice can stay valid even when Auto has advanced.
+    setCandidates(rows);
+    setMinimum(floor);
+    setEdits(currentEdits);
+    if (error) throw new Error(error);
+    if (
+      changed ||
+      (reviewedVersion !== undefined && reviewedVersion !== version)
+    )
+      throw new Error(
+        'A destination changed. Review the updated filenames before continuing.',
+      );
+    return destinations;
+  }
+  async function verifyMetadata(project: SourceProject) {
+    for (const id of selectedIds()) {
+      const data = await publisherHost.readAssignment?.(project.id, id);
+      const row = assignments()[id];
+      if (
+        !data ||
+        data.creativeId !== row.creativeId ||
+        data.editId !== row.editId ||
+        data.taskId !== row.taskId
+      )
+        throw new Error(
+          'Sequence metadata changed or could not be verified. Refresh selected sequences.',
+        );
+    }
+  }
+  function saveMappings() {
+    if (locked() || blockedId()) return;
+    void run(async () => {
+      const project = source();
+      if (!project?.path || !publisherHost.saveAssignments)
+        throw new Error('Save the Premiere project before mapping sequences.');
+      await verifyDestinations(project);
+      const changes = selectedIds().filter(
+        (id) => assignments()[id] !== original?.rows[id],
+      );
+      if (changes.length || metadataDirty()) {
+        setMetadataDirty(true);
+        const values = changes.map((sequenceId) => {
+          const { creativeId, editId, taskId } = assignments()[sequenceId];
+          return { sequenceId, assignment: { creativeId, editId, taskId } };
+        });
+        if (values.length)
+          await publisherHost.saveAssignments(
+            project.id,
+            values,
+            () => !disposed && source() === project && hierarchyReady(),
+          );
+        await checkSource(project);
+        await workfileHost.save(project);
+      }
+      await verifyMetadata(project);
+      await checkSource(project);
+      setMetadataDirty(false);
+      setMetadataNotice('');
+      setEditing('');
+      original = undefined;
+    });
+  }
+  function presetIssue() {
+    try {
+      resolveMasters(selectedIds(), master(), overrides(), presets());
+      return '';
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }
+  async function addMaster() {
+    const file = await publisherFiles.pickPreset();
+    if (!file || disposed) return;
+    if (!Object.values(masterFiles).includes(file.name))
+      throw new Error(
+        'Select a BUCK stereo 422 HQ, 4444 or audio-enabled 4444 Alpha preset.',
+      );
+    setPresets((items) => [
+      ...items.filter((item) => item.name !== file.name),
+      file,
+    ]);
+  }
+
+  const validSelection = () =>
+    selectedIds().length > 0 &&
+    selectedIds().every((id) =>
       source()?.sequences.some((sequence) => sequence.id === id),
     );
   const sessions = new Set<BridgeSession>();
@@ -182,6 +356,34 @@ export default function Publisher(props: {
     for (const session of sessions) session.close();
   });
   const client = () => props.connection.apiClient();
+  function productionOptions(): ProductionOptions {
+    return {
+      serverOnly: true,
+      completed: (path) =>
+        completedRenders().some(
+          (item) => canonicalPath(item.outputPath) === path,
+        ),
+      async versionUp(project, version, closed) {
+        const selected = source();
+        if (
+          !selected ||
+          selected.id !== project.id ||
+          selected.path !== project.path
+        )
+          throw new Error('Premiere project changed. Refresh Publisher.');
+        await verifyDestinations(selected, version);
+        const saved = await saveWorkfileVersion(
+          project,
+          version,
+          publisherFiles,
+          workfileHost,
+          closed,
+        );
+        if (!disposed) setSource({ ...selected, ...saved });
+        return saved;
+      },
+    };
+  }
   const report = (text: string) => {
     if (!disposed) setMessage(text);
   };
@@ -201,7 +403,10 @@ export default function Publisher(props: {
         await action();
       })
       .catch((error) => {
-        if (!disposed) setError(errorMessage(error));
+        if (disposed) return;
+        const message = errorMessage(error);
+        // Version errors are already shown beside the editable field.
+        if (message !== batch().error) setError(message);
       })
       .finally(() => {
         queued--;
@@ -252,17 +457,30 @@ export default function Publisher(props: {
       ]);
       if (!valid()) return;
       const sameScope =
+        project?.path === source()?.path &&
         project?.id === source()?.id &&
         oldContext.project?.id === production.id;
-      const previousRows = sameScope ? assignments() : {};
+
+      if (!sameScope) {
+        setOverrides({});
+        setMetadataDirty(false);
+        setRange('full');
+        setStartRenderQueue(true);
+        setMaster('hq');
+      }
       const sequences = project?.sequences ?? [];
       const readAssignment = publisherHost.readAssignment;
+      const legacy = new Set<string>();
       const { rows, warnings: metadataWarnings } = await buildSequenceRows(
         sequences,
         editList,
-        previousRows,
+        {},
         project && readAssignment
-          ? (sequenceId) => readAssignment(project.id, sequenceId)
+          ? async (sequenceId) => {
+              const stored = await readAssignment(project.id, sequenceId);
+              if (stored?.editId && !stored.creativeId) legacy.add(sequenceId);
+              return stored;
+            }
           : undefined,
       );
       if (project && (await publisherHost.inspect())?.id !== project.id)
@@ -271,13 +489,18 @@ export default function Publisher(props: {
       setMetadataNotice(
         metadataWarnings.length
           ? `Could not restore sequence metadata (${metadataWarnings.join('; ')}). Choose assignments to continue publishing.`
-          : sameScope
-            ? metadataNotice()
-            : '',
+          : '',
       );
+      for (const row of Object.values(rows)) row.version = '';
+      for (const id of legacy) rows[id].taskId = '';
+      const floor = await workfileMinimum(project?.path ?? '', publisherFiles);
+      if (!valid()) return;
+      setCandidates(new Map());
+      setVersionOverride(undefined);
+      setMinimum(floor);
       setSource(project);
       setAssignments(rows);
-      setAssignmentResults({});
+      setFailures({});
       setEdits(editList);
       const selectedEdit = sameScope
         ? editList.find((edit) => edit.id === oldContext.edit?.id)
@@ -291,6 +514,10 @@ export default function Publisher(props: {
       });
       setSelectedIds(sequences.map((sequence) => sequence.id));
       setHierarchyReady(true);
+      for (const sequence of sequences) {
+        if (!valid()) return;
+        await preview(sequence.id);
+      }
       report(
         warnings.length
           ? warnings.join(' ')
@@ -298,7 +525,7 @@ export default function Publisher(props: {
             ? 'Open a Premiere project, then refresh sequences.'
             : !editList.length
               ? 'No Edits are available in this production.'
-              : 'Editorial data loaded. Review the Edit and Task for each sequence.',
+              : '',
       );
     });
   }
@@ -349,235 +576,513 @@ export default function Publisher(props: {
       .then((list) => {
         if (!disposed) {
           setPresets(list);
-          if (!preset()) setPreset(defaultPreset(list));
         }
       })
       .catch(() => {
         // The shared folder may be unavailable; the explicit picker remains available.
       });
   });
-  const rehearsalReasons = () => {
+  const exportReasons = () => {
     const reasons = rehearsalBlockers({
-      busy: busy(),
-      selection: !!source() && validRehearsalSelection(),
-      preset: !!preset(),
+      busy: locked(),
+      selection: !!source() && validSelection(),
+      preset: !presetIssue(),
       multiple: true,
       destination: true,
       mediaRoot: !!dependencyRoot(),
     });
     if (!hierarchyReady())
       reasons.push('Refresh Editorial data before publishing.');
-    if (
-      selectedIds().some(
-        (id) => !assignments()[id]?.editId || !assignments()[id]?.taskId,
-      )
-    )
-      reasons.push('Select an Edit and Task for each sequence.');
+    if (batch().error) reasons.push(batch().error);
+    else if (blockedId()) reasons.push('Review sequence destinations.');
     return reasons;
   };
-  async function rehearsal() {
-    const reasons = rehearsalReasons();
+  async function openPublisher() {
+    const reasons = exportReasons();
     if (reasons.length) {
       setError(reasons.join(' '));
       return;
     }
     await run(async () => {
       const project = source(),
-        ids = rehearsalIds(),
-        file = preset(),
+        ids = selectedIds(),
+        masters = resolveMasters(ids, master(), overrides(), presets()),
+        file = masters.get(ids[0]),
         root = dependencyRoot();
-      if (!project || !validRehearsalSelection() || !file || !root)
+      if (!project || !validSelection() || !file || !root)
         throw new Error(
           'Select sequences, choose a MOV preset and check the project media root.',
         );
-      const previewPresetPath = await findPreviewPreset(publisherFiles);
-      const destinations = await assignedOutputs(true);
+      const production = productionOptions();
+      setCompletedRenders([]);
+      for (const item of new Set(masters.values())) {
+        if ((await item.getMetadata()).size <= 0)
+          throw new Error(`Empty preset: ${item.name}`);
+      }
+      const launch = contextApi.launchProject(props.launchContext);
+      const productionRoot = await publisherFiles.projectFolder(launch.name);
+      const relative = pathRelativeTo(project.path, productionRoot.nativePath);
+      if (
+        !relative ||
+        !/^Production\/edits\/work\/[^/]+\/ppro\/[^/]+\.prproj$/i.test(relative)
+      ) {
+        throw new Error(
+          'Save the workfile in the launch project under Production/edits/work/<task>/ppro before exporting.',
+        );
+      }
+      const destinations = await verifyDestinations(project);
+      await verifyMetadata(project);
+      await checkSource(project);
+      prepareDelivery(destinations, publisherFiles, null);
+      await checkSource(project);
       const { plans, folders } = buildPlans({
         project,
         ids,
         destinations,
         preset: file,
-        previewPresetPath,
+        masters,
         fallbackFolder: root,
         range: range(),
       });
       const autoStartQueue = startRenderQueue();
-      const session = await props.connection.launchTool(
-        'Publisher',
-        (session) => {
-          if (disposed) {
-            session.close();
-            return;
-          }
-          sessions.add(session);
-          attachPublisher(session, {
-            plans,
-            root,
-            folder: root,
-            folders,
-            preset: file,
-            host: rehearsalHost,
-            report,
-            startQueue: autoStartQueue,
-          });
-        },
-        {},
-        (reason) => {
-          for (const item of sessions) if (item.closed) sessions.delete(item);
-          if (reason !== 'Desktop tool closed.' && !disposed) setError(reason);
-        },
-      );
+      const session = await props.connection
+        .launchTool(
+          'Publisher',
+          (session) => {
+            if (disposed) {
+              session.close();
+              return;
+            }
+            sessions.add(session);
+            setPublishing(true);
+            attachPublisher(session, {
+              plans,
+              root,
+              folder: root,
+              folders,
+              preset: file,
+              masters,
+              host: {
+                ...rehearsalHost,
+                // Desktop omits disabled rows. Only an enabled MP4 needs FFmpeg.
+                async review(...args) {
+                  const encode = await reviewEncoder();
+                  await encode(...args);
+                },
+              },
+              progress(event) {
+                if (disposed || session.closed) return;
+                setProgress(event);
+                if (!event?.notifyDesktop) return;
+                try {
+                  session.send('publish_progress', {
+                    item: event.item,
+                    message: event.message,
+                    percent: event.percent,
+                  });
+                } catch {
+                  // Progress is advisory. Encoding and cancellation use the job ID.
+                }
+              },
+              completed: (path) =>
+                completedRenders().some(
+                  (item) => canonicalPath(item.outputPath) === path,
+                ),
+              report,
+              startQueue: autoStartQueue,
+              production,
+              reveal: publisherFiles.reveal,
+              templateResolves: (path) =>
+                contextApi.templateResolves(client(), path),
+            });
+          },
+          {},
+          (reason) => {
+            for (const item of sessions) if (item.closed) sessions.delete(item);
+            if (disposed) return;
+            setProgress(null);
+            setPublishing(sessions.size > 0);
+            if (reason === 'Desktop tool closed.' && !disposed) void refresh();
+            if (reason !== 'Desktop tool closed.' && !disposed)
+              setError(reason);
+          },
+        )
+        .catch((error) => {
+          for (const session of sessions)
+            if (session.closed) sessions.delete(session);
+          if (!disposed) setPublishing(sessions.size > 0);
+          throw error;
+        });
       if (disposed) session.close();
-      else
-        report(
-          `Rehearsal ready in Desktop for ${plans.length} sequence(s). Publish saves once, writes OTIO and queues independent MOV and MP4 exports per sequence; Aquarium uploads are skipped.`,
-        );
+      else if (!session.closed) report('Review and execute in BUCK5 Desktop.');
     });
   }
+  const ready = () => !exportReasons().length && !editing() && !metadataDirty();
+  function VersionControl() {
+    const automatic = () => `v${String(batch().automatic).padStart(3, '0')}`;
+    return (
+      <Show when={selectedIds().length > 0}>
+        <div class="dock-line version-line">
+          <label class="queue-choice">
+            <input
+              type="checkbox"
+              aria-label="Override version"
+              checked={versionOverride() !== undefined}
+              disabled={locked()}
+              onChange={(event) =>
+                setVersionOverride(
+                  event.currentTarget.checked ? automatic() : undefined,
+                )
+              }
+            />{' '}
+            Override version
+          </label>
+          <Show when={versionOverride() !== undefined}>
+            <span class="host-label">Auto {automatic()}</span>
+          </Show>
+          <input
+            class="field-value batch-version"
+            aria-label="Batch version"
+            aria-invalid={!!batch().error}
+            value={versionOverride() ?? automatic()}
+            disabled={locked() || versionOverride() === undefined}
+            onInput={(event) => setVersionOverride(event.currentTarget.value)}
+          />
+        </div>
+        <Show when={batch().error}>
+          <p class="needs-mapping" role="alert">
+            {batch().error}
+          </p>
+        </Show>
+      </Show>
+    );
+  }
   return (
-    <div class="workfiles">
-      <div class="card-heading">
-        {props.launchContext?.projectName ?? 'Launch Premiere from BUCK5'}
-      </div>
-      <div class="title-row">
-        <p class="connection-message">
-          {source()?.name ?? 'No Premiere project open'}
-        </p>
+    <div class="publisher-dock">
+      <div class="dock-line workfile-line">
+        <span class="publish-heading">Publish</span>
+        <p class="dock-name">{source()?.name ?? 'No Premiere project open'}</p>
         <IconButton
           icon={RefreshCcw}
           label="Refresh selected sequences"
-          disabled={busy()}
+          disabled={locked() || !!editing()}
           onClick={() => void refresh()}
         />
       </div>
-      <p class="connection-message">
-        {selectedIds().length} sequence(s) selected. Each gets its own MOV, MP4
-        and OTIO.
-      </p>
-      <Show when={!selectedIds().length}>
-        <p class="connection-message">
-          Select sequences in Premiere’s Project panel, then click the refresh
-          button above.
-        </p>
-      </Show>
-      <SequenceAssignments
-        sequences={selectedIds().flatMap(
-          (id) => source()?.sequences.filter((s) => s.id === id) ?? [],
-        )}
-        edits={edits()}
-        tasks={assignmentTasks()}
-        rows={assignments()}
-        results={assignmentResults()}
-        disabled={busy() || !hierarchyReady()}
-        change={(id, field, value) => void assign(id, field, value)}
-      />
-      <Show when={metadataNotice()}>
-        <p class="connection-message">{metadataNotice()}</p>
-      </Show>
-
-      <Show when={renderNotice()}>
-        <p class="connection-message">{renderNotice()}</p>
-      </Show>
-      <For
-        each={completedRenders().filter(
-          (item) => item.projectId === source()?.id,
-        )}
-      >
-        {(item) => (
-          <p class="connection-message">
-            Render complete — {item.sequenceName}: {item.outputPath}
-          </p>
-        )}
-      </For>
-      <div class="card-heading">Premiere rehearsal</div>
-      <p class="connection-message">
-        Local rehearsal · Aquarium uploads disabled
-      </p>
-      <ExportSettings
-        busy={busy()}
-        range={range()}
-        setRange={setRange}
-        startQueue={startRenderQueue()}
-        setStartQueue={setStartRenderQueue}
-        preset={preset()}
-        presets={presets()}
-        setPreset={setPreset}
-      />
-      <div class="action-row">
-        <button
-          type="button"
-          disabled={rehearsalReasons().length > 0}
-          onClick={() => void rehearsal()}
+      <div class="dock-line selection-line">
+        <span>
+          {selectedIds().length} selected sequence
+          {selectedIds().length === 1 ? '' : 's'}
+        </span>
+        <PanelAction
+          class="mapping-link"
+          disabled={
+            locked() ||
+            !!editing() ||
+            !selectedIds().length ||
+            !hierarchyReady()
+          }
+          onClick={() => setup(blockedId() ?? selectedIds()[0])}
         >
-          Rehearse in Desktop
-        </button>
-        <button
-          type="button"
-          aria-expanded={advanced()}
-          onClick={() => setAdvanced(!advanced())}
-        >
-          Advanced export settings
-        </button>
+          {blockedId() && !batch().error ? 'Set up sequences' : 'Edit mappings'}
+        </PanelAction>
       </div>
-      <Show when={advanced() || !dependencyRoot()}>
-        <p class="connection-message">
-          Media root:{' '}
-          {dependencyRoot()?.nativePath ??
-            'Unavailable — choose the project media folder'}
-        </p>
-        <div class="action-row">
-          <button
-            type="button"
-            disabled={busy()}
-            onClick={() =>
-              void run(async () => {
-                const value = await publisherFiles.pickFolder();
-                if (!disposed && value) setDependencyRoot(value);
-              })
-            }
-          >
-            Choose media root
-          </button>
+      <div class="sequence-list">
+        <Show when={!selectedIds().length}>
+          <p class="dock-notice">
+            Select sequences in Premiere’s Project panel, then refresh.
+          </p>
+        </Show>
+        <For each={source()?.sequences}>
+          {(seq, i) => (
+            <PanelAction
+              class={i() % 2 ? 'sequence-entry' : 'sequence-entry alternate'}
+              label={`Edit mapping for ${seq.name}`}
+              disabled={locked() || !!editing() || !hierarchyReady()}
+              onClick={() => setup(seq.id)}
+            >
+              <div class="sequence-line">
+                <span class="row-key">Sequence</span>
+                <div class="row-value">
+                  <p class="sequence-name">{seq.name}</p>
+                </div>
+                <span class="sequence-codec">
+                  ProRes {masterLabels[effective(seq.id)]}
+                </span>
+              </div>
+              <div class="sequence-line output-line">
+                <span class="row-key">Output</span>
+                <div class="row-value">
+                  <p
+                    class={
+                      reason(seq.id)
+                        ? 'output-name needs-mapping'
+                        : 'output-name'
+                    }
+                  >
+                    {outputLabel(seq.id)}
+                  </p>
+                </div>
+              </div>
+            </PanelAction>
+          )}
+        </For>
+      </div>
+      <div class="dock-footer">
+        <Show when={!editing()}>
+          <VersionControl />
+        </Show>
+        <div class="dock-line">
+          <span class={ready() ? 'check-ok' : 'needs-mapping'}>
+            {publishing()
+              ? 'In Desktop'
+              : busy()
+                ? 'Checking…'
+                : ready()
+                  ? '●  Ready for review'
+                  : batch().error
+                    ? 'Check batch version'
+                    : blockedId()
+                      ? 'Mapping required'
+                      : metadataDirty()
+                        ? 'Save mappings again'
+                        : presetIssue()
+                          ? 'Preset required'
+                          : !dependencyRoot()
+                            ? 'Media root required'
+                            : 'Refresh selection'}
+          </span>
+          <span class="host-label">
+            {selectedIds().length * 2} required · {selectedIds().length}{' '}
+            optional
+          </span>
         </div>
-      </Show>
-      <Show when={advanced()}>
-        <p class="connection-message">MP4 preview: {previewPresetName}</p>
-        <div class="action-row">
-          <button
-            type="button"
-            disabled={busy()}
-            onClick={() =>
-              void run(async () => {
-                const value = await publisherFiles.pickPreset();
-                if (!disposed && value) {
-                  setPresets((items) =>
-                    items.some((item) => item.nativePath === value.nativePath)
-                      ? items
-                      : [...items, value],
-                  );
-                  setPreset(value);
+        <Show when={progress()}>
+          {(update) => (
+            <div class="review-progress">
+              <p class="dock-name">{update().label}</p>
+              <p role="status">{update().message}</p>
+              <Show when={update().percent !== undefined}>
+                <div
+                  class="review-track"
+                  role="progressbar"
+                  aria-label="FFmpeg encoding"
+                  aria-valuenow={update().percent}
+                >
+                  <div style={{ width: `${update().percent}%` }} />
+                </div>
+              </Show>
+            </div>
+          )}
+        </Show>
+        <div class="dock-feedback">
+          <Show when={!editing()}>
+            <Show when={metadataNotice()}>
+              <p class="connection-message">{metadataNotice()}</p>
+            </Show>
+            <Show when={renderNotice()}>
+              <p class="connection-message">{renderNotice()}</p>
+            </Show>
+            <Show when={selectedIds().length > 0 && presetIssue()}>
+              <div class="dock-line">
+                <p class="dock-name needs-mapping">{presetIssue()}</p>
+                <PanelAction
+                  class="mapping-link"
+                  disabled={locked()}
+                  onClick={() => void run(addMaster)}
+                >
+                  Locate preset
+                </PanelAction>
+              </div>
+            </Show>
+            <Show when={!dependencyRoot() && !busy()}>
+              <PanelAction
+                class="mapping-link"
+                disabled={locked()}
+                onClick={() =>
+                  void run(async () => {
+                    const folder = await publisherFiles.pickFolder();
+                    if (folder && !disposed) setDependencyRoot(folder);
+                  })
                 }
-              })
+              >
+                Choose media root
+              </PanelAction>
+            </Show>
+            <Show when={message() && !progress()}>
+              <p class="connection-message" role="status">
+                {message()}
+              </p>
+            </Show>
+            <Show when={error()}>
+              <p class="error" role="alert">
+                {error()}
+              </p>
+            </Show>
+          </Show>
+        </div>
+        <div class="dock-line">
+          <span>Server only{range() === 'in-out' ? ' · In/Out' : ''}</span>
+          <span class="host-label">
+            {startRenderQueue()
+              ? 'Starts entire AME queue'
+              : 'Start AME manually'}
+          </span>
+        </div>
+        <PanelAction
+          class="button-primary publish-action"
+          disabled={!ready()}
+          onClick={() => void openPublisher()}
+        >
+          Export to server
+        </PanelAction>
+      </div>
+      <Show when={active()}>
+        {(sequence) => (
+          <SetupWindow
+            busy={busy()}
+            cancel={cancel}
+            failed={(cause) =>
+              setError(`Could not open Edit mappings. ${errorMessage(cause)}`)
             }
           >
-            Browse MOV preset
-          </button>
-        </div>
-      </Show>
-      <Show when={rehearsalReasons().length > 0}>
-        <p class="connection-message" role="status">
-          Rehearsal unavailable: {rehearsalReasons().join(' ')}
-        </p>
-      </Show>
-      <Show when={message()}>
-        <p class="connection-message" role="status">
-          {message()}
-        </p>
-      </Show>
-      <Show when={error()}>
-        <p class="error" role="alert">
-          {error()}
-        </p>
+            <div class="setup-content">
+              <div class="setup-header">
+                <div class="dock-line">
+                  <p class="dock-name">{source()?.name}</p>
+                  <span class="host-label">
+                    {selectedIds().length} selected
+                  </span>
+                </div>
+                <div class="dock-line">
+                  <span>Batch ProRes</span>
+                  <MasterSwitch
+                    label="Batch"
+                    value={master()}
+                    change={setMaster}
+                    disabled={busy()}
+                  />
+                  <ExportSettings
+                    busy={busy()}
+                    range={range()}
+                    setRange={setRange}
+                  />
+                </div>
+              </div>
+              <div class="setup-main">
+                <div class="setup-sequences">
+                  <For each={source()?.sequences}>
+                    {(seq) => (
+                      <PanelAction
+                        class="mapping-choice"
+                        label={`Set up ${seq.name}`}
+                        disabled={busy()}
+                        pressed={editing() === seq.id}
+                        onClick={() => setEditing(seq.id)}
+                      >
+                        <p class="choice-name">{seq.name}</p>
+                        <p
+                          class={
+                            reason(seq.id) ? 'needs-mapping' : 'choice-master'
+                          }
+                        >
+                          {reason(seq.id) ||
+                            `ProRes ${masterLabels[effective(seq.id)]}`}
+                        </p>
+                      </PanelAction>
+                    )}
+                  </For>
+                </div>
+                <div class="setup-detail">
+                  <div class="dock-line">
+                    <p class="sequence-name">{sequence().name}</p>
+                    <span>
+                      {sequence().width} × {sequence().height}
+                    </span>
+                  </div>
+                  <SequenceAssignments
+                    sequence={sequence()}
+                    row={assignments()[editing()]}
+                    edits={edits()}
+                    disabled={busy()}
+                    change={assign}
+                  />
+                  <MasterSwitch
+                    label="Sequence"
+                    value={effective(editing())}
+                    inherited={!overrides()[editing()]}
+                    change={changeMaster}
+                    reset={() => changeMaster()}
+                    disabled={busy()}
+                  />
+                  <div class="destination">
+                    <span class="destination-label">Output filename</span>
+                    <p class="output-name">{outputLabel(editing())}</p>
+                    <Show when={!reason(editing())}>
+                      <span class="destination-label">Server folder</span>
+                      <p class="server-directory">
+                        {paths()[editing()]?.replace(/[^/\\]+$/, '')}
+                      </p>
+                    </Show>
+                  </div>
+                  <Show when={presetIssue()}>
+                    <p class="needs-mapping">
+                      {presetIssue()} · Save mappings, then locate the file in
+                      the dock.
+                    </p>
+                  </Show>
+                </div>
+              </div>
+              <div class="setup-options">
+                <div class="dock-line">
+                  <span>Server export · OTIO and MOV · MP4 optional</span>
+                  <label class="queue-choice">
+                    <input
+                      type="checkbox"
+                      aria-label="Start render queue in Media Encoder"
+                      checked={startRenderQueue()}
+                      disabled={busy()}
+                      onChange={(event) =>
+                        setStartRenderQueue(event.currentTarget.checked)
+                      }
+                    />{' '}
+                    Start Media Encoder queue
+                  </label>
+                </div>
+                <VersionControl />
+                <Show when={startRenderQueue()}>
+                  <p class="needs-mapping">
+                    Starts the entire AME queue, including other waiting jobs.
+                  </p>
+                </Show>
+                <p class="connection-message">
+                  Desktop Publisher saves a new project version and exports to
+                  the mapped server folders. No Aquarium records or uploads.
+                </p>
+              </div>
+              <Show when={error()}>
+                <p class="error" role="alert">
+                  {error()}
+                </p>
+              </Show>
+            </div>
+            <div class="setup-footer">
+              <span class="dock-name">
+                Saving mappings also saves pending project edits.
+              </span>
+              <PanelAction disabled={busy()} onClick={cancel}>
+                Cancel
+              </PanelAction>
+              <PanelAction
+                class="button-primary"
+                disabled={busy() || !!blockedId()}
+                onClick={saveMappings}
+              >
+                Save mappings
+              </PanelAction>
+            </div>
+          </SetupWindow>
+        )}
       </Show>
     </div>
   );

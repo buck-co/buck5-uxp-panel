@@ -68,6 +68,10 @@ export type Addon = {
      * Obsolete
      */
     obsolete?: boolean;
+    /**
+     * Softwareconfigcount
+     */
+    softwareConfigCount?: number;
     [key: string]: unknown;
 };
 
@@ -95,17 +99,62 @@ export type Asset = {
      * Foldername
      */
     folderName?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+    /**
+     * Assigneduserkeys
+     */
+    assignedUserKeys?: Array<string> | null;
+    /**
+     * Tasks
+     */
+    tasks?: Array<string> | null;
     [key: string]: unknown;
 };
 
 /**
- * Body_PostAdvancedItemsByKeyThumbnail
+ * AttachPlaylistItem
  */
-export type BodyPostAdvancedItemsByKeyThumbnail = {
+export type AttachPlaylistItem = {
     /**
-     * File
+     * Mediakey
      */
-    file: Blob | File;
+    mediaKey: string;
+    /**
+     * Versionkey
+     */
+    versionKey?: string | null;
+    /**
+     * Posx
+     */
+    posX?: number | null;
+    /**
+     * Length
+     */
+    length?: number | null;
+    /**
+     * Input
+     */
+    input?: number | null;
+    /**
+     * Output
+     */
+    output?: number | null;
+    /**
+     * Track
+     */
+    track?: number | null;
+    /**
+     * Otioimportid
+     */
+    otioImportId?: string | null;
+    /**
+     * Otiooccurrenceid
+     */
+    otioOccurrenceId?: string | null;
+    [key: string]: unknown;
 };
 
 /**
@@ -129,6 +178,37 @@ export type BotToken = {
 };
 
 /**
+ * Buck5App
+ */
+export type Buck5App = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Appid
+     */
+    appId: string;
+    /**
+     * Builtin
+     */
+    builtIn?: boolean;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string>;
+    /**
+     * Disabled
+     */
+    disabled?: boolean;
+    [key: string]: unknown;
+};
+
+/**
  * Colormanagement
  */
 export type Colormanagement = {
@@ -140,6 +220,18 @@ export type Colormanagement = {
      * Description
      */
     description?: string | null;
+    /**
+     * Renderspace
+     */
+    renderSpace?: string | null;
+    /**
+     * Viewspace
+     */
+    viewSpace?: string | null;
+    /**
+     * Hasvfx
+     */
+    hasVfx?: boolean | null;
     [key: string]: unknown;
 };
 
@@ -168,6 +260,28 @@ export type Comment = {
 };
 
 /**
+ * CreateAddon
+ */
+export type CreateAddon = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Package
+     */
+    package: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Obsolete
+     */
+    obsolete?: boolean;
+};
+
+/**
  * CreateAsset
  */
 export type CreateAsset = {
@@ -188,9 +302,39 @@ export type CreateAsset = {
      */
     tags?: Array<string> | null;
     /**
-     * Folder Name
+     * Foldername
      */
-    folder_name?: string | null;
+    folderName?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+};
+
+/**
+ * CreateBuck5App
+ */
+export type CreateBuck5App = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Appid
+     */
+    appId: string;
+    /**
+     * Builtin
+     */
+    builtIn?: boolean;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string>;
 };
 
 /**
@@ -201,6 +345,71 @@ export type CreateComment = {
      * Content
      */
     content: string;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Itemkey
+     */
+    itemKey?: string | null;
+    /**
+     * Framein
+     */
+    frameIn?: number | null;
+    /**
+     * Frameout
+     */
+    frameOut?: number | null;
+    /**
+     * Type
+     */
+    type?: string | null;
+    /**
+     * Pos
+     */
+    pos?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Draws
+     */
+    draws?: Array<unknown> | null;
+    /**
+     * Resolved
+     */
+    resolved?: boolean | null;
+    /**
+     * Editcontext
+     */
+    editContext?: {
+        [key: string]: unknown;
+    } | null;
+    [key: string]: unknown;
+};
+
+/**
+ * CreateDepartment
+ */
+export type CreateDepartment = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tasks
+     */
+    tasks?: Array<string>;
+};
+
+/**
+ * CreateFolderStructure
+ */
+export type CreateFolderStructure = {
+    /**
+     * Rules
+     */
+    rules?: Array<FolderRule>;
 };
 
 /**
@@ -216,9 +425,21 @@ export type CreateLibrary = {
      */
     description?: string | null;
     /**
-     * Folder Name
+     * Thumbnail
      */
-    folder_name?: string | null;
+    thumbnail?: string | null;
+    /**
+     * Foldername
+     */
+    folderName?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
 };
 
 /**
@@ -235,6 +456,29 @@ export type CreateMilestone = {
      * Deadline
      */
     deadline: string;
+};
+
+/**
+ * CreatePlaylist
+ */
+export type CreatePlaylist = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Framerate
+     */
+    framerate?: number | null;
+    /**
+     * End
+     */
+    end?: number | null;
+    [key: string]: unknown;
 };
 
 /**
@@ -343,9 +587,9 @@ export type CreatePublishFile = {
      */
     version: number;
     /**
-     * Software Id
+     * Softwareid
      */
-    software_id?: number | string | null;
+    softwareId?: number | string | null;
     /**
      * Comment
      */
@@ -365,9 +609,21 @@ export type CreateSequence = {
      */
     description?: string | null;
     /**
-     * Folder Name
+     * Thumbnail
      */
-    folder_name?: string | null;
+    thumbnail?: string | null;
+    /**
+     * Foldername
+     */
+    folderName?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
 };
 
 /**
@@ -391,9 +647,99 @@ export type CreateShot = {
      */
     tags?: Array<string> | null;
     /**
-     * Folder Name
+     * Foldername
      */
-    folder_name?: string | null;
+    folderName?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+};
+
+/**
+ * CreateSoftware
+ */
+export type CreateSoftware = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Shortname
+     */
+    shortName: string;
+    /**
+     * Svg
+     */
+    svg?: string | null;
+    /**
+     * License
+     */
+    license?: string | null;
+};
+
+/**
+ * CreateSoftwareConfig
+ */
+export type CreateSoftwareConfig = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Softwareid
+     */
+    softwareId: number | string;
+    /**
+     * Addons
+     */
+    addons?: Array<string>;
+    /**
+     * Commands
+     */
+    commands?: Array<string>;
+    /**
+     * Default
+     */
+    default?: boolean;
+    /**
+     * Experimental
+     */
+    experimental?: boolean;
+};
+
+/**
+ * CreateSoftwareVersion
+ */
+export type CreateSoftwareVersion = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Package
+     */
+    package: string;
+    /**
+     * Windows
+     */
+    windows?: boolean;
+    /**
+     * Linux
+     */
+    linux?: boolean;
+    /**
+     * Macos
+     */
+    macos?: boolean;
+    /**
+     * Deprecated
+     */
+    deprecated?: boolean;
 };
 
 /**
@@ -421,6 +767,10 @@ export type CreateTask = {
      */
     color?: string | null;
     /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+    /**
      * Assignedusers
      */
     assignedUsers?: Array<unknown> | null;
@@ -428,6 +778,33 @@ export type CreateTask = {
      * Selects
      */
     selects?: Array<string> | null;
+    /**
+     * Department
+     */
+    department?: string | null;
+};
+
+/**
+ * CreateVersion
+ */
+export type CreateVersion = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Status
+     */
+    status?: string | null;
+    /**
+     * Filepaths
+     */
+    filepaths?: Array<string> | null;
+    [key: string]: unknown;
 };
 
 /**
@@ -454,7 +831,7 @@ export type CreateWithPresetCreateAsset = {
     /**
      * Templatekey
      */
-    templateKey: number | string;
+    templateKey: number | string | Array<number | string>;
 };
 
 /**
@@ -465,7 +842,7 @@ export type CreateWithPresetCreateLibrary = {
     /**
      * Templatekey
      */
-    templateKey: number | string;
+    templateKey: number | string | Array<number | string>;
 };
 
 /**
@@ -476,7 +853,7 @@ export type CreateWithPresetCreateSequence = {
     /**
      * Templatekey
      */
-    templateKey: number | string;
+    templateKey: number | string | Array<number | string>;
 };
 
 /**
@@ -487,7 +864,46 @@ export type CreateWithPresetCreateShot = {
     /**
      * Templatekey
      */
-    templateKey: number | string;
+    templateKey: number | string | Array<number | string>;
+};
+
+/**
+ * DatabaseStatus
+ */
+export type DatabaseStatus = {
+    /**
+     * Active
+     */
+    active: boolean;
+    /**
+     * Server
+     */
+    server?: string | null;
+    /**
+     * License
+     */
+    license?: string | null;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * Querycount
+     */
+    queryCount?: number;
+    /**
+     * Successfullquerycount
+     */
+    successfullQueryCount?: number;
+    /**
+     * Failedquerycount
+     */
+    failedQueryCount?: number;
+    /**
+     * Querypersecond
+     */
+    queryPerSecond?: number;
+    [key: string]: unknown;
 };
 
 /**
@@ -510,6 +926,188 @@ export type DeadlineRepository = {
      * Linux
      */
     linux?: string | null;
+    [key: string]: unknown;
+};
+
+/**
+ * Department
+ */
+export type Department = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Tasks
+     */
+    tasks?: Array<string>;
+    /**
+     * Members
+     */
+    members?: Array<string>;
+    [key: string]: unknown;
+};
+
+/**
+ * DomainLicense
+ */
+export type DomainLicense = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Customer
+     */
+    customer: string;
+    /**
+     * Software
+     */
+    software: string;
+    /**
+     * Subscription
+     */
+    subscription?: string | null;
+    /**
+     * Domain
+     */
+    domain?: string | null;
+    /**
+     * Users
+     */
+    users?: number;
+    /**
+     * Storage
+     */
+    storage?: number;
+    /**
+     * Expiration
+     */
+    expiration?: string | null;
+    /**
+     * Hash
+     */
+    hash?: string | null;
+    [key: string]: unknown;
+};
+
+/**
+ * DomainStatus
+ */
+export type DomainStatus = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Activeusers
+     */
+    activeUsers?: number;
+    /**
+     * Inactiveusers
+     */
+    inactiveUsers?: number;
+    /**
+     * Userscapacity
+     */
+    usersCapacity?: number;
+    /**
+     * Storageusage
+     */
+    storageUsage?: number;
+    /**
+     * Storagecapacity
+     */
+    storageCapacity?: number;
+    /**
+     * Filesizelimit
+     */
+    fileSizeLimit?: number;
+    /**
+     * Version
+     */
+    version?: string | null;
+    /**
+     * Activelicenses
+     */
+    activeLicenses?: number;
+    events?: StatusCounters;
+    jobs?: StatusCounters;
+    database: DatabaseStatus;
+    /**
+     * Logs
+     */
+    logs?: string;
+    /**
+     * Level
+     */
+    level?: string | null;
+    /**
+     * Scim
+     */
+    scim?: boolean;
+    [key: string]: unknown;
+};
+
+/**
+ * FolderCondition
+ *
+ * A conditional branch: only applies to folders named `name` of `type`.
+ */
+export type FolderCondition = {
+    /**
+     * Type
+     */
+    type: 'Project' | 'Library' | 'Sequence' | 'Asset' | 'Shot' | 'Task' | 'Software';
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * FolderRule
+ *
+ * A single custom folder rule, matching the buck5-desktop FolderRule type.
+ *
+ * Fields intentionally keep the snake_case names used by the frontend wire
+ * format (no camelCase aliasing).
+ */
+export type FolderRule = {
+    /**
+     * Parent Type
+     */
+    parent_type?: 'Project' | 'Library' | 'Sequence' | 'Asset' | 'Shot' | 'Task' | 'Software' | null;
+    /**
+     * Relative Path
+     */
+    relative_path?: string | null;
+    /**
+     * Scope
+     */
+    scope?: 'Project' | 'Library' | 'Sequence' | 'Asset' | 'Shot' | 'Task' | 'Software' | null;
+    /**
+     * Names
+     */
+    names?: Array<string> | null;
+    /**
+     * When
+     */
+    when?: Array<FolderCondition> | null;
+};
+
+/**
+ * FolderStructure
+ */
+export type FolderStructure = {
+    /**
+     * Rules
+     */
+    rules?: Array<FolderRule>;
     [key: string]: unknown;
 };
 
@@ -685,6 +1283,65 @@ export type ItemAsset = {
         [key: string]: unknown;
     } | string | null;
     data: Asset;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Parent
+     */
+    parent?: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Userpreferences
+     */
+    userPreferences?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * Item[Buck5App]
+ */
+export type ItemBuck5App = {
+    /**
+     * Key
+     */
+    _key: number | string;
+    /**
+     * Id
+     */
+    _id: string;
+    /**
+     * Rev
+     */
+    _rev: string;
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Updatedby
+     */
+    updatedBy: {
+        [key: string]: unknown;
+    } | string | null;
+    data: Buck5App;
     /**
      * Active
      */
@@ -881,6 +1538,124 @@ export type ItemDeadlineRepository = {
 };
 
 /**
+ * Item[Department]
+ */
+export type ItemDepartment = {
+    /**
+     * Key
+     */
+    _key: number | string;
+    /**
+     * Id
+     */
+    _id: string;
+    /**
+     * Rev
+     */
+    _rev: string;
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Updatedby
+     */
+    updatedBy: {
+        [key: string]: unknown;
+    } | string | null;
+    data: Department;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Parent
+     */
+    parent?: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Userpreferences
+     */
+    userPreferences?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * Item[FolderStructure]
+ */
+export type ItemFolderStructure = {
+    /**
+     * Key
+     */
+    _key: number | string;
+    /**
+     * Id
+     */
+    _id: string;
+    /**
+     * Rev
+     */
+    _rev: string;
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Updatedby
+     */
+    updatedBy: {
+        [key: string]: unknown;
+    } | string | null;
+    data: FolderStructure;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Parent
+     */
+    parent?: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Userpreferences
+     */
+    userPreferences?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
  * Item[Library]
  */
 export type ItemLibrary = {
@@ -940,6 +1715,65 @@ export type ItemLibrary = {
 };
 
 /**
+ * Item[Media]
+ */
+export type ItemMedia = {
+    /**
+     * Key
+     */
+    _key: number | string;
+    /**
+     * Id
+     */
+    _id: string;
+    /**
+     * Rev
+     */
+    _rev: string;
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Updatedby
+     */
+    updatedBy: {
+        [key: string]: unknown;
+    } | string | null;
+    data: Media;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Parent
+     */
+    parent?: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Userpreferences
+     */
+    userPreferences?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
  * Item[Milestone]
  */
 export type ItemMilestone = {
@@ -980,6 +1814,65 @@ export type ItemMilestone = {
         [key: string]: unknown;
     } | string | null;
     data: Milestone;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Parent
+     */
+    parent?: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Userpreferences
+     */
+    userPreferences?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * Item[Playlist]
+ */
+export type ItemPlaylist = {
+    /**
+     * Key
+     */
+    _key: number | string;
+    /**
+     * Id
+     */
+    _id: string;
+    /**
+     * Rev
+     */
+    _rev: string;
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Updatedby
+     */
+    updatedBy: {
+        [key: string]: unknown;
+    } | string | null;
+    data: Playlist;
     /**
      * Active
      */
@@ -1648,6 +2541,65 @@ export type ItemUser = {
 };
 
 /**
+ * Item[Version]
+ */
+export type ItemVersion = {
+    /**
+     * Key
+     */
+    _key: number | string;
+    /**
+     * Id
+     */
+    _id: string;
+    /**
+     * Rev
+     */
+    _rev: string;
+    /**
+     * Type
+     */
+    type: string;
+    /**
+     * Createdat
+     */
+    createdAt: string;
+    /**
+     * Updatedat
+     */
+    updatedAt: string;
+    /**
+     * Createdby
+     */
+    createdBy: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Updatedby
+     */
+    updatedBy: {
+        [key: string]: unknown;
+    } | string | null;
+    data: Version;
+    /**
+     * Active
+     */
+    active?: boolean | null;
+    /**
+     * Parent
+     */
+    parent?: {
+        [key: string]: unknown;
+    } | string | null;
+    /**
+     * Userpreferences
+     */
+    userPreferences?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
  * Item[Wiki]
  */
 export type ItemWiki = {
@@ -1809,9 +2761,29 @@ export type Library = {
      */
     description?: string | null;
     /**
+     * Thumbnail
+     */
+    thumbnail?: string | null;
+    /**
      * Foldername
      */
     folderName?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+    /**
+     * Assetcount
+     */
+    assetCount?: number | null;
+    /**
+     * Assignedtome
+     */
+    assignedToMe?: boolean | null;
     [key: string]: unknown;
 };
 
@@ -1857,6 +2829,65 @@ export type LinkSoftwareConfig = {
 };
 
 /**
+ * Media
+ */
+export type Media = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+    /**
+     * Thumbnail
+     */
+    thumbnail?: string | null;
+    /**
+     * Screenshot
+     */
+    screenshot?: string | null;
+    /**
+     * Extension
+     */
+    extension?: string | null;
+    /**
+     * Originalname
+     */
+    originalname?: string | null;
+    /**
+     * Mimetype
+     */
+    mimetype?: string | null;
+    /**
+     * Width
+     */
+    width?: number | null;
+    /**
+     * Height
+     */
+    height?: number | null;
+    /**
+     * Nbframes
+     */
+    nbframes?: number | null;
+    /**
+     * Framerate
+     */
+    framerate?: number | string | null;
+    /**
+     * Encodingstatus
+     */
+    encodingStatus?: string | null;
+    /**
+     * Encodingprogress
+     */
+    encodingProgress?: number | null;
+    [key: string]: unknown;
+};
+
+/**
  * Milestone
  */
 export type Milestone = {
@@ -1896,6 +2927,29 @@ export type PaginatedItems = {
 };
 
 /**
+ * Playlist
+ */
+export type Playlist = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Framerate
+     */
+    framerate?: number | null;
+    /**
+     * End
+     */
+    end?: number | null;
+    [key: string]: unknown;
+};
+
+/**
  * Preset
  */
 export type Preset = {
@@ -1909,6 +2963,10 @@ export type Preset = {
     templateData: {
         [key: string]: unknown;
     };
+    /**
+     * Tasks
+     */
+    tasks?: Array<string>;
     [key: string]: unknown;
 };
 
@@ -1972,6 +3030,14 @@ export type Project = {
      * Links
      */
     links?: Array<Link> | null;
+    /**
+     * Isprocessing
+     */
+    isProcessing?: boolean;
+    /**
+     * Processingsteps
+     */
+    processingSteps?: Array<string>;
     [key: string]: unknown;
 };
 
@@ -2057,9 +3123,29 @@ export type Sequence = {
      */
     description?: string | null;
     /**
+     * Thumbnail
+     */
+    thumbnail?: string | null;
+    /**
      * Foldername
      */
     folderName?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+    /**
+     * Shotcount
+     */
+    shotCount?: number | null;
+    /**
+     * Assignedtome
+     */
+    assignedToMe?: boolean | null;
     [key: string]: unknown;
 };
 
@@ -2087,6 +3173,18 @@ export type Shot = {
      * Foldername
      */
     folderName?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+    /**
+     * Assigneduserkeys
+     */
+    assignedUserKeys?: Array<string> | null;
+    /**
+     * Tasks
+     */
+    tasks?: Array<string> | null;
     [key: string]: unknown;
 };
 
@@ -2154,6 +3252,10 @@ export type SoftwareConfig = {
      * Supportedplatforms
      */
     supportedPlatforms?: Array<string>;
+    /**
+     * Projects
+     */
+    projects?: Array<number | string>;
     [key: string]: unknown;
 };
 
@@ -2205,7 +3307,35 @@ export type SoftwareVersion = {
      * Deprecated
      */
     deprecated?: boolean;
+    /**
+     * Softwareconfigcount
+     */
+    softwareConfigCount?: number;
     [key: string]: unknown;
+};
+
+/**
+ * SortTasks
+ */
+export type SortTasks = {
+    /**
+     * Parentid
+     */
+    parentId: number | string;
+    /**
+     * Taskkeys
+     */
+    taskKeys: Array<number | string>;
+};
+
+/**
+ * StatusCounters
+ */
+export type StatusCounters = {
+    /**
+     * Total
+     */
+    total?: number;
 };
 
 /**
@@ -2219,7 +3349,7 @@ export type Task = {
     /**
      * Status
      */
-    status?: string;
+    status?: string | null;
     /**
      * Description
      */
@@ -2227,11 +3357,15 @@ export type Task = {
     /**
      * Completion
      */
-    completion?: number;
+    completion?: number | null;
     /**
      * Color
      */
     color?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
     /**
      * Assignedusers
      */
@@ -2240,6 +3374,10 @@ export type Task = {
      * Selects
      */
     selects?: Array<string> | null;
+    /**
+     * Department
+     */
+    department?: string | null;
     [key: string]: unknown;
 };
 
@@ -2307,6 +3445,10 @@ export type TemplateParseBulkRequest = {
      * Inputpaths
      */
     inputPaths: Array<string>;
+    /**
+     * Partial
+     */
+    partial?: boolean;
 };
 
 /**
@@ -2327,6 +3469,10 @@ export type TemplateParseBulkResponse = {
     output: {
         [key: string]: string;
     };
+    /**
+     * Remainder
+     */
+    remainder?: string | null;
 };
 
 /**
@@ -2343,6 +3489,10 @@ export type TemplateParseResponse = {
     output: {
         [key: string]: string;
     };
+    /**
+     * Remainder
+     */
+    remainder?: string | null;
 };
 
 /**
@@ -2357,6 +3507,10 @@ export type TemplateResolveRequest = {
      * Templatename
      */
     templateName?: string | null;
+    /**
+     * Partial
+     */
+    partial?: boolean;
 };
 
 /**
@@ -2373,6 +3527,20 @@ export type TemplateResolveResponse = {
     output: {
         [key: string]: unknown;
     };
+    /**
+     * Remainder
+     */
+    remainder?: string | null;
+};
+
+/**
+ * TokenResponse
+ */
+export type TokenResponse = {
+    /**
+     * Access Token
+     */
+    access_token: string;
 };
 
 /**
@@ -2418,9 +3586,43 @@ export type UpdateAsset = {
      */
     tags?: Array<string> | null;
     /**
-     * Folder Name
+     * Foldername
      */
-    folder_name?: string | null;
+    folderName?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+};
+
+/**
+ * UpdateBuck5App
+ */
+export type UpdateBuck5App = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Appid
+     */
+    appId?: string | null;
+    /**
+     * Builtin
+     */
+    builtIn?: boolean | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Disabled
+     */
+    disabled?: boolean | null;
 };
 
 /**
@@ -2430,11 +3632,23 @@ export type UpdateColormanagement = {
     /**
      * Name
      */
-    name: string;
+    name?: string | null;
     /**
      * Description
      */
     description?: string | null;
+    /**
+     * Renderspace
+     */
+    renderSpace?: string | null;
+    /**
+     * Viewspace
+     */
+    viewSpace?: string | null;
+    /**
+     * Hasvfx
+     */
+    hasVfx?: boolean | null;
     [key: string]: unknown;
 };
 
@@ -2445,7 +3659,72 @@ export type UpdateComment = {
     /**
      * Content
      */
-    content: string;
+    content?: string | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Itemkey
+     */
+    itemKey?: string | null;
+    /**
+     * Framein
+     */
+    frameIn?: number | null;
+    /**
+     * Frameout
+     */
+    frameOut?: number | null;
+    /**
+     * Type
+     */
+    type?: string | null;
+    /**
+     * Pos
+     */
+    pos?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Draws
+     */
+    draws?: Array<unknown> | null;
+    /**
+     * Resolved
+     */
+    resolved?: boolean | null;
+    /**
+     * Editcontext
+     */
+    editContext?: {
+        [key: string]: unknown;
+    } | null;
+    [key: string]: unknown;
+};
+
+/**
+ * UpdateDepartment
+ */
+export type UpdateDepartment = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Tasks
+     */
+    tasks?: Array<string> | null;
+};
+
+/**
+ * UpdateFolderStructure
+ */
+export type UpdateFolderStructure = {
+    /**
+     * Rules
+     */
+    rules?: Array<FolderRule> | null;
 };
 
 /**
@@ -2479,9 +3758,21 @@ export type UpdateLibrary = {
      */
     description?: string | null;
     /**
-     * Folder Name
+     * Thumbnail
      */
-    folder_name?: string | null;
+    thumbnail?: string | null;
+    /**
+     * Foldername
+     */
+    folderName?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
 };
 
 /**
@@ -2502,6 +3793,29 @@ export type UpdateMilestone = {
      * Deadline
      */
     deadline?: string | null;
+};
+
+/**
+ * UpdatePlaylist
+ */
+export type UpdatePlaylist = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Framerate
+     */
+    framerate?: number | null;
+    /**
+     * End
+     */
+    end?: number | null;
+    [key: string]: unknown;
 };
 
 /**
@@ -2589,9 +3903,9 @@ export type UpdatePublishFile = {
      */
     version?: number | null;
     /**
-     * Software Id
+     * Softwareid
      */
-    software_id?: number | string | null;
+    softwareId?: number | string | null;
     /**
      * Comment
      */
@@ -2611,9 +3925,21 @@ export type UpdateSequence = {
      */
     description?: string | null;
     /**
-     * Folder Name
+     * Thumbnail
      */
-    folder_name?: string | null;
+    thumbnail?: string | null;
+    /**
+     * Foldername
+     */
+    folderName?: string | null;
+    /**
+     * Tags
+     */
+    tags?: Array<string> | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
 };
 
 /**
@@ -2637,9 +3963,13 @@ export type UpdateShot = {
      */
     tags?: Array<string> | null;
     /**
-     * Folder Name
+     * Foldername
      */
-    folder_name?: string | null;
+    folderName?: string | null;
+    /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
 };
 
 /**
@@ -2699,6 +4029,36 @@ export type UpdateSoftwareConfig = {
 };
 
 /**
+ * UpdateSoftwareVersion
+ */
+export type UpdateSoftwareVersion = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Package
+     */
+    package?: string | null;
+    /**
+     * Windows
+     */
+    windows?: boolean | null;
+    /**
+     * Linux
+     */
+    linux?: boolean | null;
+    /**
+     * Macos
+     */
+    macos?: boolean | null;
+    /**
+     * Deprecated
+     */
+    deprecated?: boolean | null;
+};
+
+/**
  * UpdateTask
  */
 export type UpdateTask = {
@@ -2723,6 +4083,10 @@ export type UpdateTask = {
      */
     color?: string | null;
     /**
+     * Labelcolor
+     */
+    labelColor?: string | null;
+    /**
      * Assignedusers
      */
     assignedUsers?: Array<unknown> | null;
@@ -2730,6 +4094,29 @@ export type UpdateTask = {
      * Selects
      */
     selects?: Array<string> | null;
+    /**
+     * Department
+     */
+    department?: string | null;
+};
+
+/**
+ * UpdateVersion
+ */
+export type UpdateVersion = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Status
+     */
+    status?: string | null;
+    [key: string]: unknown;
 };
 
 /**
@@ -2845,6 +4232,25 @@ export type ValidationError = {
 };
 
 /**
+ * Version
+ */
+export type Version = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description?: string;
+    /**
+     * Status
+     */
+    status?: string | null;
+    [key: string]: unknown;
+};
+
+/**
  * Wiki
  */
 export type Wiki = {
@@ -2892,6 +4298,31 @@ export type GetAddonsResponses = {
 };
 
 export type GetAddonsResponse = GetAddonsResponses[keyof GetAddonsResponses];
+
+export type PostAddonsData = {
+    body: CreateAddon;
+    path?: never;
+    query?: never;
+    url: '/addons';
+};
+
+export type PostAddonsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostAddonsError = PostAddonsErrors[keyof PostAddonsErrors];
+
+export type PostAddonsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemAddon;
+};
+
+export type PostAddonsResponse = PostAddonsResponses[keyof PostAddonsResponses];
 
 export type DeleteAddonsByAddonIdData = {
     body?: never;
@@ -3167,38 +4598,6 @@ export type GetAssetsByAssetIdPublishfilesResponses = {
 
 export type GetAssetsByAssetIdPublishfilesResponse = GetAssetsByAssetIdPublishfilesResponses[keyof GetAssetsByAssetIdPublishfilesResponses];
 
-export type GetAssetsByAssetIdPresetsData = {
-    body?: never;
-    path: {
-        /**
-         * Asset Id
-         */
-        asset_id: number | string;
-    };
-    query?: never;
-    url: '/assets/{asset_id}/presets';
-};
-
-export type GetAssetsByAssetIdPresetsErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetAssetsByAssetIdPresetsError = GetAssetsByAssetIdPresetsErrors[keyof GetAssetsByAssetIdPresetsErrors];
-
-export type GetAssetsByAssetIdPresetsResponses = {
-    /**
-     * Response Getassetsbyassetidpresets
-     *
-     * Successful Response
-     */
-    200: Array<ItemPreset>;
-};
-
-export type GetAssetsByAssetIdPresetsResponse = GetAssetsByAssetIdPresetsResponses[keyof GetAssetsByAssetIdPresetsResponses];
-
 export type GetAuthWhoamiData = {
     body?: never;
     path?: never;
@@ -3230,6 +4629,41 @@ export type GetAuthProfileResponses = {
 };
 
 export type GetAuthProfileResponse = GetAuthProfileResponses[keyof GetAuthProfileResponses];
+
+export type PostAuthRefreshData = {
+    body?: never;
+    headers?: {
+        /**
+         * Token
+         */
+        token?: string | null;
+        /**
+         * Authorization
+         */
+        authorization?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/auth/refresh';
+};
+
+export type PostAuthRefreshErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostAuthRefreshError = PostAuthRefreshErrors[keyof PostAuthRefreshErrors];
+
+export type PostAuthRefreshResponses = {
+    /**
+     * Successful Response
+     */
+    200: TokenResponse;
+};
+
+export type PostAuthRefreshResponse = PostAuthRefreshResponses[keyof PostAuthRefreshResponses];
 
 export type DeleteAuthLicenseData = {
     body?: never;
@@ -3347,6 +4781,139 @@ export type PostBotsByKeySigninResponses = {
 };
 
 export type PostBotsByKeySigninResponse = PostBotsByKeySigninResponses[keyof PostBotsByKeySigninResponses];
+
+export type GetBuck5AppsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/buck5apps';
+};
+
+export type GetBuck5AppsResponses = {
+    /**
+     * Response Getbuck5Apps
+     *
+     * Successful Response
+     */
+    200: Array<ItemBuck5App>;
+};
+
+export type GetBuck5AppsResponse = GetBuck5AppsResponses[keyof GetBuck5AppsResponses];
+
+export type PostBuck5AppsData = {
+    body: CreateBuck5App;
+    path?: never;
+    query?: never;
+    url: '/buck5apps';
+};
+
+export type PostBuck5AppsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostBuck5AppsError = PostBuck5AppsErrors[keyof PostBuck5AppsErrors];
+
+export type PostBuck5AppsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemBuck5App;
+};
+
+export type PostBuck5AppsResponse = PostBuck5AppsResponses[keyof PostBuck5AppsResponses];
+
+export type DeleteBuck5AppsByAppIdData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: number | string;
+    };
+    query?: never;
+    url: '/buck5apps/{app_id}';
+};
+
+export type DeleteBuck5AppsByAppIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteBuck5AppsByAppIdError = DeleteBuck5AppsByAppIdErrors[keyof DeleteBuck5AppsByAppIdErrors];
+
+export type DeleteBuck5AppsByAppIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemBuck5App;
+};
+
+export type DeleteBuck5AppsByAppIdResponse = DeleteBuck5AppsByAppIdResponses[keyof DeleteBuck5AppsByAppIdResponses];
+
+export type GetBuck5AppsByAppIdData = {
+    body?: never;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: number | string;
+    };
+    query?: never;
+    url: '/buck5apps/{app_id}';
+};
+
+export type GetBuck5AppsByAppIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetBuck5AppsByAppIdError = GetBuck5AppsByAppIdErrors[keyof GetBuck5AppsByAppIdErrors];
+
+export type GetBuck5AppsByAppIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemBuck5App;
+};
+
+export type GetBuck5AppsByAppIdResponse = GetBuck5AppsByAppIdResponses[keyof GetBuck5AppsByAppIdResponses];
+
+export type PatchBuck5AppsByAppIdData = {
+    body: UpdateBuck5App;
+    path: {
+        /**
+         * App Id
+         */
+        app_id: number | string;
+    };
+    query?: never;
+    url: '/buck5apps/{app_id}';
+};
+
+export type PatchBuck5AppsByAppIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PatchBuck5AppsByAppIdError = PatchBuck5AppsByAppIdErrors[keyof PatchBuck5AppsByAppIdErrors];
+
+export type PatchBuck5AppsByAppIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemBuck5App;
+};
+
+export type PatchBuck5AppsByAppIdResponse = PatchBuck5AppsByAppIdResponses[keyof PatchBuck5AppsByAppIdResponses];
 
 export type GetColormanagementData = {
     body?: never;
@@ -3580,6 +5147,156 @@ export type GetDeadlineRepositoriesResponses = {
 
 export type GetDeadlineRepositoriesResponse = GetDeadlineRepositoriesResponses[keyof GetDeadlineRepositoriesResponses];
 
+export type DeleteDepartmentsByDepartmentIdData = {
+    body?: never;
+    path: {
+        /**
+         * Department Id
+         */
+        department_id: number | string;
+    };
+    query?: never;
+    url: '/departments/{department_id}';
+};
+
+export type DeleteDepartmentsByDepartmentIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteDepartmentsByDepartmentIdError = DeleteDepartmentsByDepartmentIdErrors[keyof DeleteDepartmentsByDepartmentIdErrors];
+
+export type DeleteDepartmentsByDepartmentIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemDepartment;
+};
+
+export type DeleteDepartmentsByDepartmentIdResponse = DeleteDepartmentsByDepartmentIdResponses[keyof DeleteDepartmentsByDepartmentIdResponses];
+
+export type GetDepartmentsByDepartmentIdData = {
+    body?: never;
+    path: {
+        /**
+         * Department Id
+         */
+        department_id: number | string;
+    };
+    query?: never;
+    url: '/departments/{department_id}';
+};
+
+export type GetDepartmentsByDepartmentIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetDepartmentsByDepartmentIdError = GetDepartmentsByDepartmentIdErrors[keyof GetDepartmentsByDepartmentIdErrors];
+
+export type GetDepartmentsByDepartmentIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemDepartment;
+};
+
+export type GetDepartmentsByDepartmentIdResponse = GetDepartmentsByDepartmentIdResponses[keyof GetDepartmentsByDepartmentIdResponses];
+
+export type PatchDepartmentsByDepartmentIdData = {
+    body: UpdateDepartment;
+    path: {
+        /**
+         * Department Id
+         */
+        department_id: number | string;
+    };
+    query?: never;
+    url: '/departments/{department_id}';
+};
+
+export type PatchDepartmentsByDepartmentIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PatchDepartmentsByDepartmentIdError = PatchDepartmentsByDepartmentIdErrors[keyof PatchDepartmentsByDepartmentIdErrors];
+
+export type PatchDepartmentsByDepartmentIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemDepartment;
+};
+
+export type PatchDepartmentsByDepartmentIdResponse = PatchDepartmentsByDepartmentIdResponses[keyof PatchDepartmentsByDepartmentIdResponses];
+
+export type DeleteDepartmentsByDepartmentIdMembersData = {
+    body: RemoveMemberFromGroup;
+    path: {
+        /**
+         * Department Id
+         */
+        department_id: number | string;
+    };
+    query?: never;
+    url: '/departments/{department_id}/members';
+};
+
+export type DeleteDepartmentsByDepartmentIdMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteDepartmentsByDepartmentIdMembersError = DeleteDepartmentsByDepartmentIdMembersErrors[keyof DeleteDepartmentsByDepartmentIdMembersErrors];
+
+export type DeleteDepartmentsByDepartmentIdMembersResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemDepartment;
+};
+
+export type DeleteDepartmentsByDepartmentIdMembersResponse = DeleteDepartmentsByDepartmentIdMembersResponses[keyof DeleteDepartmentsByDepartmentIdMembersResponses];
+
+export type PostDepartmentsByDepartmentIdMembersData = {
+    body: AddMemberToGroup;
+    path: {
+        /**
+         * Department Id
+         */
+        department_id: number | string;
+    };
+    query?: never;
+    url: '/departments/{department_id}/members';
+};
+
+export type PostDepartmentsByDepartmentIdMembersErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostDepartmentsByDepartmentIdMembersError = PostDepartmentsByDepartmentIdMembersErrors[keyof PostDepartmentsByDepartmentIdMembersErrors];
+
+export type PostDepartmentsByDepartmentIdMembersResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemDepartment;
+};
+
+export type PostDepartmentsByDepartmentIdMembersResponse = PostDepartmentsByDepartmentIdMembersResponses[keyof PostDepartmentsByDepartmentIdMembersResponses];
+
 export type DeleteLibrariesByLibraryIdData = {
     body?: never;
     path: {
@@ -3735,6 +5452,126 @@ export type PostLibrariesByLibraryIdAssetsResponses = {
 
 export type PostLibrariesByLibraryIdAssetsResponse = PostLibrariesByLibraryIdAssetsResponses[keyof PostLibrariesByLibraryIdAssetsResponses];
 
+export type GetMediaByMediaIdData = {
+    body?: never;
+    path: {
+        /**
+         * Media Id
+         */
+        media_id: number | string;
+    };
+    query?: never;
+    url: '/media/{media_id}';
+};
+
+export type GetMediaByMediaIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMediaByMediaIdError = GetMediaByMediaIdErrors[keyof GetMediaByMediaIdErrors];
+
+export type GetMediaByMediaIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemMedia;
+};
+
+export type GetMediaByMediaIdResponse = GetMediaByMediaIdResponses[keyof GetMediaByMediaIdResponses];
+
+export type GetMediaByMediaIdDownloadData = {
+    body?: never;
+    path: {
+        /**
+         * Media Id
+         */
+        media_id: number | string;
+    };
+    query?: never;
+    url: '/media/{media_id}/download';
+};
+
+export type GetMediaByMediaIdDownloadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMediaByMediaIdDownloadError = GetMediaByMediaIdDownloadErrors[keyof GetMediaByMediaIdDownloadErrors];
+
+export type GetMediaByMediaIdDownloadResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetMediaByMediaIdCommentsData = {
+    body?: never;
+    path: {
+        /**
+         * Media Id
+         */
+        media_id: number | string;
+    };
+    query?: never;
+    url: '/media/{media_id}/comments';
+};
+
+export type GetMediaByMediaIdCommentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetMediaByMediaIdCommentsError = GetMediaByMediaIdCommentsErrors[keyof GetMediaByMediaIdCommentsErrors];
+
+export type GetMediaByMediaIdCommentsResponses = {
+    /**
+     * Response Getmediabymediaidcomments
+     *
+     * Successful Response
+     */
+    200: Array<ItemAny>;
+};
+
+export type GetMediaByMediaIdCommentsResponse = GetMediaByMediaIdCommentsResponses[keyof GetMediaByMediaIdCommentsResponses];
+
+export type PostMediaByMediaIdCommentsData = {
+    body: CreateComment;
+    path: {
+        /**
+         * Media Id
+         */
+        media_id: number | string;
+    };
+    query?: never;
+    url: '/media/{media_id}/comments';
+};
+
+export type PostMediaByMediaIdCommentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostMediaByMediaIdCommentsError = PostMediaByMediaIdCommentsErrors[keyof PostMediaByMediaIdCommentsErrors];
+
+export type PostMediaByMediaIdCommentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemAny;
+};
+
+export type PostMediaByMediaIdCommentsResponse = PostMediaByMediaIdCommentsResponses[keyof PostMediaByMediaIdCommentsResponses];
+
 export type DeleteMilestonesByMilestoneIdData = {
     body?: never;
     path: {
@@ -3825,6 +5662,188 @@ export type PatchMilestonesByMilestoneIdResponses = {
 
 export type PatchMilestonesByMilestoneIdResponse = PatchMilestonesByMilestoneIdResponses[keyof PatchMilestonesByMilestoneIdResponses];
 
+export type DeletePlaylistsByPlaylistIdData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: number | string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}';
+};
+
+export type DeletePlaylistsByPlaylistIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeletePlaylistsByPlaylistIdError = DeletePlaylistsByPlaylistIdErrors[keyof DeletePlaylistsByPlaylistIdErrors];
+
+export type DeletePlaylistsByPlaylistIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemPlaylist;
+};
+
+export type DeletePlaylistsByPlaylistIdResponse = DeletePlaylistsByPlaylistIdResponses[keyof DeletePlaylistsByPlaylistIdResponses];
+
+export type GetPlaylistsByPlaylistIdData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: number | string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}';
+};
+
+export type GetPlaylistsByPlaylistIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlaylistsByPlaylistIdError = GetPlaylistsByPlaylistIdErrors[keyof GetPlaylistsByPlaylistIdErrors];
+
+export type GetPlaylistsByPlaylistIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemPlaylist;
+};
+
+export type GetPlaylistsByPlaylistIdResponse = GetPlaylistsByPlaylistIdResponses[keyof GetPlaylistsByPlaylistIdResponses];
+
+export type PatchPlaylistsByPlaylistIdData = {
+    body: UpdatePlaylist;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: number | string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}';
+};
+
+export type PatchPlaylistsByPlaylistIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PatchPlaylistsByPlaylistIdError = PatchPlaylistsByPlaylistIdErrors[keyof PatchPlaylistsByPlaylistIdErrors];
+
+export type PatchPlaylistsByPlaylistIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemPlaylist;
+};
+
+export type PatchPlaylistsByPlaylistIdResponse = PatchPlaylistsByPlaylistIdResponses[keyof PatchPlaylistsByPlaylistIdResponses];
+
+export type GetPlaylistsByPlaylistIdMediaData = {
+    body?: never;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: number | string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}/media';
+};
+
+export type GetPlaylistsByPlaylistIdMediaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlaylistsByPlaylistIdMediaError = GetPlaylistsByPlaylistIdMediaErrors[keyof GetPlaylistsByPlaylistIdMediaErrors];
+
+export type GetPlaylistsByPlaylistIdMediaResponses = {
+    /**
+     * Response Getplaylistsbyplaylistidmedia
+     *
+     * Successful Response
+     */
+    200: Array<{
+        [key: string]: unknown;
+    }>;
+};
+
+export type GetPlaylistsByPlaylistIdMediaResponse = GetPlaylistsByPlaylistIdMediaResponses[keyof GetPlaylistsByPlaylistIdMediaResponses];
+
+export type PostPlaylistsByPlaylistIdItemsData = {
+    body: AttachPlaylistItem;
+    path: {
+        /**
+         * Playlist Id
+         */
+        playlist_id: number | string;
+    };
+    query?: never;
+    url: '/playlists/{playlist_id}/items';
+};
+
+export type PostPlaylistsByPlaylistIdItemsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostPlaylistsByPlaylistIdItemsError = PostPlaylistsByPlaylistIdItemsErrors[keyof PostPlaylistsByPlaylistIdItemsErrors];
+
+export type PostPlaylistsByPlaylistIdItemsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemPlaylist;
+};
+
+export type PostPlaylistsByPlaylistIdItemsResponse = PostPlaylistsByPlaylistIdItemsResponses[keyof PostPlaylistsByPlaylistIdItemsResponses];
+
+export type GetOidcUrlData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Redirect
+         */
+        redirect: string;
+    };
+    url: '/oidc/url';
+};
+
+export type GetOidcUrlErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetOidcUrlError = GetOidcUrlErrors[keyof GetOidcUrlErrors];
+
+export type GetOidcUrlResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type GetOrganisationsData = {
     body?: never;
     path?: never;
@@ -3842,6 +5861,38 @@ export type GetOrganisationsResponses = {
 };
 
 export type GetOrganisationsResponse = GetOrganisationsResponses[keyof GetOrganisationsResponses];
+
+export type GetPresetsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Type
+         */
+        type: string;
+    };
+    url: '/presets';
+};
+
+export type GetPresetsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPresetsError = GetPresetsErrors[keyof GetPresetsErrors];
+
+export type GetPresetsResponses = {
+    /**
+     * Response Getpresets
+     *
+     * Successful Response
+     */
+    200: Array<ItemPreset>;
+};
+
+export type GetPresetsResponse = GetPresetsResponses[keyof GetPresetsResponses];
 
 export type DeletePresetsByPresetIdData = {
     body?: never;
@@ -4071,6 +6122,75 @@ export type PostProjectsResponses = {
 
 export type PostProjectsResponse = PostProjectsResponses[keyof PostProjectsResponses];
 
+export type GetProjectsByProjectIdPresetsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query: {
+        /**
+         * Type
+         */
+        type: string;
+    };
+    url: '/projects/{project_id}/presets';
+};
+
+export type GetProjectsByProjectIdPresetsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectsByProjectIdPresetsError = GetProjectsByProjectIdPresetsErrors[keyof GetProjectsByProjectIdPresetsErrors];
+
+export type GetProjectsByProjectIdPresetsResponses = {
+    /**
+     * Response Getprojectsbyprojectidpresets
+     *
+     * Successful Response
+     */
+    200: Array<ItemPreset>;
+};
+
+export type GetProjectsByProjectIdPresetsResponse = GetProjectsByProjectIdPresetsResponses[keyof GetProjectsByProjectIdPresetsResponses];
+
+export type GetProjectsByProjectIdTaskStatusesData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/task-statuses';
+};
+
+export type GetProjectsByProjectIdTaskStatusesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectsByProjectIdTaskStatusesError = GetProjectsByProjectIdTaskStatusesErrors[keyof GetProjectsByProjectIdTaskStatusesErrors];
+
+export type GetProjectsByProjectIdTaskStatusesResponses = {
+    /**
+     * Response Getprojectsbyprojectidtask-Statuses
+     *
+     * Successful Response
+     */
+    200: Array<TaskStatus>;
+};
+
+export type GetProjectsByProjectIdTaskStatusesResponse = GetProjectsByProjectIdTaskStatusesResponses[keyof GetProjectsByProjectIdTaskStatusesResponses];
+
 export type GetProjectsByProjectIdPathByItemIdData = {
     body?: never;
     path: {
@@ -4263,6 +6383,38 @@ export type PostProjectsByProjectIdUnarchiveResponses = {
 
 export type PostProjectsByProjectIdUnarchiveResponse = PostProjectsByProjectIdUnarchiveResponses[keyof PostProjectsByProjectIdUnarchiveResponses];
 
+export type GetProjectsByProjectIdBuck5AppsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/buck5apps';
+};
+
+export type GetProjectsByProjectIdBuck5AppsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectsByProjectIdBuck5AppsError = GetProjectsByProjectIdBuck5AppsErrors[keyof GetProjectsByProjectIdBuck5AppsErrors];
+
+export type GetProjectsByProjectIdBuck5AppsResponses = {
+    /**
+     * Response Getprojectsbyprojectidbuck5Apps
+     *
+     * Successful Response
+     */
+    200: Array<ItemBuck5App>;
+};
+
+export type GetProjectsByProjectIdBuck5AppsResponse = GetProjectsByProjectIdBuck5AppsResponses[keyof GetProjectsByProjectIdBuck5AppsResponses];
+
 export type DeleteProjectsByProjectIdColormanagementData = {
     body?: never;
     path: {
@@ -4354,6 +6506,188 @@ export type PostProjectsByProjectIdColormanagementResponses = {
 };
 
 export type PostProjectsByProjectIdColormanagementResponse = PostProjectsByProjectIdColormanagementResponses[keyof PostProjectsByProjectIdColormanagementResponses];
+
+export type GetProjectsByProjectIdDepartmentsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/departments';
+};
+
+export type GetProjectsByProjectIdDepartmentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectsByProjectIdDepartmentsError = GetProjectsByProjectIdDepartmentsErrors[keyof GetProjectsByProjectIdDepartmentsErrors];
+
+export type GetProjectsByProjectIdDepartmentsResponses = {
+    /**
+     * Response Getprojectsbyprojectiddepartments
+     *
+     * Successful Response
+     */
+    200: Array<ItemDepartment>;
+};
+
+export type GetProjectsByProjectIdDepartmentsResponse = GetProjectsByProjectIdDepartmentsResponses[keyof GetProjectsByProjectIdDepartmentsResponses];
+
+export type PostProjectsByProjectIdDepartmentsData = {
+    body: CreateDepartment;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/departments';
+};
+
+export type PostProjectsByProjectIdDepartmentsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostProjectsByProjectIdDepartmentsError = PostProjectsByProjectIdDepartmentsErrors[keyof PostProjectsByProjectIdDepartmentsErrors];
+
+export type PostProjectsByProjectIdDepartmentsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemDepartment;
+};
+
+export type PostProjectsByProjectIdDepartmentsResponse = PostProjectsByProjectIdDepartmentsResponses[keyof PostProjectsByProjectIdDepartmentsResponses];
+
+export type DeleteProjectsByProjectIdFolderStructureData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/folder-structure';
+};
+
+export type DeleteProjectsByProjectIdFolderStructureErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteProjectsByProjectIdFolderStructureError = DeleteProjectsByProjectIdFolderStructureErrors[keyof DeleteProjectsByProjectIdFolderStructureErrors];
+
+export type DeleteProjectsByProjectIdFolderStructureResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemFolderStructure;
+};
+
+export type DeleteProjectsByProjectIdFolderStructureResponse = DeleteProjectsByProjectIdFolderStructureResponses[keyof DeleteProjectsByProjectIdFolderStructureResponses];
+
+export type GetProjectsByProjectIdFolderStructureData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/folder-structure';
+};
+
+export type GetProjectsByProjectIdFolderStructureErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectsByProjectIdFolderStructureError = GetProjectsByProjectIdFolderStructureErrors[keyof GetProjectsByProjectIdFolderStructureErrors];
+
+export type GetProjectsByProjectIdFolderStructureResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemFolderStructure;
+};
+
+export type GetProjectsByProjectIdFolderStructureResponse = GetProjectsByProjectIdFolderStructureResponses[keyof GetProjectsByProjectIdFolderStructureResponses];
+
+export type PatchProjectsByProjectIdFolderStructureData = {
+    body: UpdateFolderStructure;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/folder-structure';
+};
+
+export type PatchProjectsByProjectIdFolderStructureErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PatchProjectsByProjectIdFolderStructureError = PatchProjectsByProjectIdFolderStructureErrors[keyof PatchProjectsByProjectIdFolderStructureErrors];
+
+export type PatchProjectsByProjectIdFolderStructureResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemFolderStructure;
+};
+
+export type PatchProjectsByProjectIdFolderStructureResponse = PatchProjectsByProjectIdFolderStructureResponses[keyof PatchProjectsByProjectIdFolderStructureResponses];
+
+export type PostProjectsByProjectIdFolderStructureData = {
+    body: CreateFolderStructure;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/folder-structure';
+};
+
+export type PostProjectsByProjectIdFolderStructureErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostProjectsByProjectIdFolderStructureError = PostProjectsByProjectIdFolderStructureErrors[keyof PostProjectsByProjectIdFolderStructureErrors];
+
+export type PostProjectsByProjectIdFolderStructureResponses = {
+    /**
+     * Successful Response
+     */
+    201: ItemFolderStructure;
+};
+
+export type PostProjectsByProjectIdFolderStructureResponse = PostProjectsByProjectIdFolderStructureResponses[keyof PostProjectsByProjectIdFolderStructureResponses];
 
 export type GetProjectsByProjectIdLibrariesData = {
     body?: never;
@@ -4490,6 +6824,68 @@ export type PostProjectsByProjectIdMilestonesResponses = {
 };
 
 export type PostProjectsByProjectIdMilestonesResponse = PostProjectsByProjectIdMilestonesResponses[keyof PostProjectsByProjectIdMilestonesResponses];
+
+export type GetProjectsByProjectIdPlaylistsData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/playlists';
+};
+
+export type GetProjectsByProjectIdPlaylistsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectsByProjectIdPlaylistsError = GetProjectsByProjectIdPlaylistsErrors[keyof GetProjectsByProjectIdPlaylistsErrors];
+
+export type GetProjectsByProjectIdPlaylistsResponses = {
+    /**
+     * Response Getprojectsbyprojectidplaylists
+     *
+     * Successful Response
+     */
+    200: Array<ItemPlaylist>;
+};
+
+export type GetProjectsByProjectIdPlaylistsResponse = GetProjectsByProjectIdPlaylistsResponses[keyof GetProjectsByProjectIdPlaylistsResponses];
+
+export type PostProjectsByProjectIdPlaylistsData = {
+    body: CreatePlaylist;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number | string;
+    };
+    query?: never;
+    url: '/projects/{project_id}/playlists';
+};
+
+export type PostProjectsByProjectIdPlaylistsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostProjectsByProjectIdPlaylistsError = PostProjectsByProjectIdPlaylistsErrors[keyof PostProjectsByProjectIdPlaylistsErrors];
+
+export type PostProjectsByProjectIdPlaylistsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemPlaylist;
+};
+
+export type PostProjectsByProjectIdPlaylistsResponse = PostProjectsByProjectIdPlaylistsResponses[keyof PostProjectsByProjectIdPlaylistsResponses];
 
 export type GetProjectsByProjectIdSequencesData = {
     body?: never;
@@ -5305,7 +7701,7 @@ export type PostPublishfilesByPublishfileIdCommentsResponses = {
     /**
      * Successful Response
      */
-    200: Comment;
+    200: ItemComment;
 };
 
 export type PostPublishfilesByPublishfileIdCommentsResponse = PostPublishfilesByPublishfileIdCommentsResponses[keyof PostPublishfilesByPublishfileIdCommentsResponses];
@@ -5649,38 +8045,6 @@ export type GetShotsByShotIdPublishfilesResponses = {
 
 export type GetShotsByShotIdPublishfilesResponse = GetShotsByShotIdPublishfilesResponses[keyof GetShotsByShotIdPublishfilesResponses];
 
-export type GetShotsByShotIdPresetsData = {
-    body?: never;
-    path: {
-        /**
-         * Shot Id
-         */
-        shot_id: number | string;
-    };
-    query?: never;
-    url: '/shots/{shot_id}/presets';
-};
-
-export type GetShotsByShotIdPresetsErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetShotsByShotIdPresetsError = GetShotsByShotIdPresetsErrors[keyof GetShotsByShotIdPresetsErrors];
-
-export type GetShotsByShotIdPresetsResponses = {
-    /**
-     * Response Getshotsbyshotidpresets
-     *
-     * Successful Response
-     */
-    200: Array<ItemPreset>;
-};
-
-export type GetShotsByShotIdPresetsResponse = GetShotsByShotIdPresetsResponses[keyof GetShotsByShotIdPresetsResponses];
-
 export type GetSoftwareData = {
     body?: never;
     path?: never;
@@ -5698,6 +8062,31 @@ export type GetSoftwareResponses = {
 };
 
 export type GetSoftwareResponse = GetSoftwareResponses[keyof GetSoftwareResponses];
+
+export type PostSoftwareData = {
+    body: CreateSoftware;
+    path?: never;
+    query?: never;
+    url: '/software/';
+};
+
+export type PostSoftwareErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostSoftwareError = PostSoftwareErrors[keyof PostSoftwareErrors];
+
+export type PostSoftwareResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemSoftware;
+};
+
+export type PostSoftwareResponse = PostSoftwareResponses[keyof PostSoftwareResponses];
 
 export type DeleteSoftwareBySoftwareIdData = {
     body?: never;
@@ -5789,6 +8178,96 @@ export type PatchSoftwareBySoftwareIdResponses = {
 
 export type PatchSoftwareBySoftwareIdResponse = PatchSoftwareBySoftwareIdResponses[keyof PatchSoftwareBySoftwareIdResponses];
 
+export type DeleteSoftwareVersionsByVersionIdData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/software/versions/{version_id}';
+};
+
+export type DeleteSoftwareVersionsByVersionIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteSoftwareVersionsByVersionIdError = DeleteSoftwareVersionsByVersionIdErrors[keyof DeleteSoftwareVersionsByVersionIdErrors];
+
+export type DeleteSoftwareVersionsByVersionIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemSoftwareVersion;
+};
+
+export type DeleteSoftwareVersionsByVersionIdResponse = DeleteSoftwareVersionsByVersionIdResponses[keyof DeleteSoftwareVersionsByVersionIdResponses];
+
+export type GetSoftwareVersionsByVersionIdData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/software/versions/{version_id}';
+};
+
+export type GetSoftwareVersionsByVersionIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSoftwareVersionsByVersionIdError = GetSoftwareVersionsByVersionIdErrors[keyof GetSoftwareVersionsByVersionIdErrors];
+
+export type GetSoftwareVersionsByVersionIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemSoftwareVersion;
+};
+
+export type GetSoftwareVersionsByVersionIdResponse = GetSoftwareVersionsByVersionIdResponses[keyof GetSoftwareVersionsByVersionIdResponses];
+
+export type PatchSoftwareVersionsByVersionIdData = {
+    body: UpdateSoftwareVersion;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/software/versions/{version_id}';
+};
+
+export type PatchSoftwareVersionsByVersionIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PatchSoftwareVersionsByVersionIdError = PatchSoftwareVersionsByVersionIdErrors[keyof PatchSoftwareVersionsByVersionIdErrors];
+
+export type PatchSoftwareVersionsByVersionIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemSoftwareVersion;
+};
+
+export type PatchSoftwareVersionsByVersionIdResponse = PatchSoftwareVersionsByVersionIdResponses[keyof PatchSoftwareVersionsByVersionIdResponses];
+
 export type GetSoftwareBySoftwareIdVersionsData = {
     body?: never;
     path: {
@@ -5820,6 +8299,36 @@ export type GetSoftwareBySoftwareIdVersionsResponses = {
 };
 
 export type GetSoftwareBySoftwareIdVersionsResponse = GetSoftwareBySoftwareIdVersionsResponses[keyof GetSoftwareBySoftwareIdVersionsResponses];
+
+export type PostSoftwareBySoftwareIdVersionsData = {
+    body: CreateSoftwareVersion;
+    path: {
+        /**
+         * Software Id
+         */
+        software_id: number | string;
+    };
+    query?: never;
+    url: '/software/{software_id}/versions';
+};
+
+export type PostSoftwareBySoftwareIdVersionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostSoftwareBySoftwareIdVersionsError = PostSoftwareBySoftwareIdVersionsErrors[keyof PostSoftwareBySoftwareIdVersionsErrors];
+
+export type PostSoftwareBySoftwareIdVersionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemSoftwareVersion;
+};
+
+export type PostSoftwareBySoftwareIdVersionsResponse = PostSoftwareBySoftwareIdVersionsResponses[keyof PostSoftwareBySoftwareIdVersionsResponses];
 
 export type DeleteSoftwareBySoftwareIdLicenseData = {
     body?: never;
@@ -5932,6 +8441,31 @@ export type GetSoftwareconfigsResponses = {
 };
 
 export type GetSoftwareconfigsResponse = GetSoftwareconfigsResponses[keyof GetSoftwareconfigsResponses];
+
+export type PostSoftwareconfigsData = {
+    body: CreateSoftwareConfig;
+    path?: never;
+    query?: never;
+    url: '/softwareconfigs';
+};
+
+export type PostSoftwareconfigsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostSoftwareconfigsError = PostSoftwareconfigsErrors[keyof PostSoftwareconfigsErrors];
+
+export type PostSoftwareconfigsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemSoftwareConfig;
+};
+
+export type PostSoftwareconfigsResponse = PostSoftwareconfigsResponses[keyof PostSoftwareconfigsResponses];
 
 export type DeleteSoftwareconfigsByConfigIdData = {
     body?: never;
@@ -6119,6 +8653,35 @@ export type GetSoftwareconfigsByConfigIdIconResponses = {
 };
 
 export type GetSoftwareconfigsByConfigIdIconResponse = GetSoftwareconfigsByConfigIdIconResponses[keyof GetSoftwareconfigsByConfigIdIconResponses];
+
+export type PostTasksSortData = {
+    body: SortTasks;
+    path?: never;
+    query?: never;
+    url: '/tasks/sort';
+};
+
+export type PostTasksSortErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostTasksSortError = PostTasksSortErrors[keyof PostTasksSortErrors];
+
+export type PostTasksSortResponses = {
+    /**
+     * Response Posttaskssort
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PostTasksSortResponse = PostTasksSortResponses[keyof PostTasksSortResponses];
 
 export type DeleteTasksByTaskIdData = {
     body?: never;
@@ -6411,6 +8974,68 @@ export type PostTasksByTaskIdCommentsResponses = {
 
 export type PostTasksByTaskIdCommentsResponse = PostTasksByTaskIdCommentsResponses[keyof PostTasksByTaskIdCommentsResponses];
 
+export type GetTasksByTaskIdVersionsData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: number | string;
+    };
+    query?: never;
+    url: '/tasks/{task_id}/versions';
+};
+
+export type GetTasksByTaskIdVersionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTasksByTaskIdVersionsError = GetTasksByTaskIdVersionsErrors[keyof GetTasksByTaskIdVersionsErrors];
+
+export type GetTasksByTaskIdVersionsResponses = {
+    /**
+     * Response Gettasksbytaskidversions
+     *
+     * Successful Response
+     */
+    200: Array<ItemVersion>;
+};
+
+export type GetTasksByTaskIdVersionsResponse = GetTasksByTaskIdVersionsResponses[keyof GetTasksByTaskIdVersionsResponses];
+
+export type PostTasksByTaskIdVersionsData = {
+    body: CreateVersion;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: number | string;
+    };
+    query?: never;
+    url: '/tasks/{task_id}/versions';
+};
+
+export type PostTasksByTaskIdVersionsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostTasksByTaskIdVersionsError = PostTasksByTaskIdVersionsErrors[keyof PostTasksByTaskIdVersionsErrors];
+
+export type PostTasksByTaskIdVersionsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemVersion;
+};
+
+export type PostTasksByTaskIdVersionsResponse = PostTasksByTaskIdVersionsResponses[keyof PostTasksByTaskIdVersionsResponses];
+
 export type GetTasksByTaskIdPublishfilesData = {
     body?: never;
     path: {
@@ -6488,6 +9113,160 @@ export type PostTasksByTaskIdPublishfilesResponses = {
 };
 
 export type PostTasksByTaskIdPublishfilesResponse = PostTasksByTaskIdPublishfilesResponses[keyof PostTasksByTaskIdPublishfilesResponses];
+
+export type DeleteVersionsByVersionIdData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/versions/{version_id}';
+};
+
+export type DeleteVersionsByVersionIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteVersionsByVersionIdError = DeleteVersionsByVersionIdErrors[keyof DeleteVersionsByVersionIdErrors];
+
+export type DeleteVersionsByVersionIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemVersion;
+};
+
+export type DeleteVersionsByVersionIdResponse = DeleteVersionsByVersionIdResponses[keyof DeleteVersionsByVersionIdResponses];
+
+export type GetVersionsByVersionIdData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/versions/{version_id}';
+};
+
+export type GetVersionsByVersionIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetVersionsByVersionIdError = GetVersionsByVersionIdErrors[keyof GetVersionsByVersionIdErrors];
+
+export type GetVersionsByVersionIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemVersion;
+};
+
+export type GetVersionsByVersionIdResponse = GetVersionsByVersionIdResponses[keyof GetVersionsByVersionIdResponses];
+
+export type PatchVersionsByVersionIdData = {
+    body: UpdateVersion;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/versions/{version_id}';
+};
+
+export type PatchVersionsByVersionIdErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PatchVersionsByVersionIdError = PatchVersionsByVersionIdErrors[keyof PatchVersionsByVersionIdErrors];
+
+export type PatchVersionsByVersionIdResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemVersion;
+};
+
+export type PatchVersionsByVersionIdResponse = PatchVersionsByVersionIdResponses[keyof PatchVersionsByVersionIdResponses];
+
+export type GetVersionsByVersionIdMediaData = {
+    body?: never;
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/versions/{version_id}/media';
+};
+
+export type GetVersionsByVersionIdMediaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetVersionsByVersionIdMediaError = GetVersionsByVersionIdMediaErrors[keyof GetVersionsByVersionIdMediaErrors];
+
+export type GetVersionsByVersionIdMediaResponses = {
+    /**
+     * Response Getversionsbyversionidmedia
+     *
+     * Successful Response
+     */
+    200: Array<ItemAny>;
+};
+
+export type GetVersionsByVersionIdMediaResponse = GetVersionsByVersionIdMediaResponses[keyof GetVersionsByVersionIdMediaResponses];
+
+export type PostVersionsByVersionIdUploadData = {
+    body: {
+        file: Blob | File;
+    };
+    path: {
+        /**
+         * Version Id
+         */
+        version_id: number | string;
+    };
+    query?: never;
+    url: '/versions/{version_id}/upload';
+};
+
+export type PostVersionsByVersionIdUploadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostVersionsByVersionIdUploadError = PostVersionsByVersionIdUploadErrors[keyof PostVersionsByVersionIdUploadErrors];
+
+export type PostVersionsByVersionIdUploadResponses = {
+    /**
+     * Successful Response
+     */
+    200: ItemAny;
+};
+
+export type PostVersionsByVersionIdUploadResponse = PostVersionsByVersionIdUploadResponses[keyof PostVersionsByVersionIdUploadResponses];
 
 export type DeleteWikiByWikiIdData = {
     body?: never;
@@ -7353,8 +10132,46 @@ export type PostAdvancedItemsByKeyPermissionsResponses = {
 
 export type PostAdvancedItemsByKeyPermissionsResponse = PostAdvancedItemsByKeyPermissionsResponses[keyof PostAdvancedItemsByKeyPermissionsResponses];
 
+export type PostItemsByKeyUploadData = {
+    body: {
+        file: Blob | File;
+    };
+    path: {
+        /**
+         * Key
+         */
+        key: number | string;
+    };
+    query?: never;
+    url: '/items/{key}/upload';
+};
+
+export type PostItemsByKeyUploadErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PostItemsByKeyUploadError = PostItemsByKeyUploadErrors[keyof PostItemsByKeyUploadErrors];
+
+export type PostItemsByKeyUploadResponses = {
+    /**
+     * Response Postitemsbykeyupload
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type PostItemsByKeyUploadResponse = PostItemsByKeyUploadResponses[keyof PostItemsByKeyUploadResponses];
+
 export type PostAdvancedItemsByKeyThumbnailData = {
-    body: BodyPostAdvancedItemsByKeyThumbnail;
+    body: {
+        file: Blob | File;
+    };
     path: {
         /**
          * Key
@@ -7491,5 +10308,23 @@ export type GetAdvancedDomainLicensesResponses = {
      *
      * Successful Response
      */
-    200: unknown;
+    200: Array<DomainLicense>;
 };
+
+export type GetAdvancedDomainLicensesResponse = GetAdvancedDomainLicensesResponses[keyof GetAdvancedDomainLicensesResponses];
+
+export type GetAdvancedDomainStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/advanced/domain/status';
+};
+
+export type GetAdvancedDomainStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: DomainStatus;
+};
+
+export type GetAdvancedDomainStatusResponse = GetAdvancedDomainStatusResponses[keyof GetAdvancedDomainStatusResponses];

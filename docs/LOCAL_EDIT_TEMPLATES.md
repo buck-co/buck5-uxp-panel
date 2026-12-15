@@ -2,6 +2,10 @@
 
 Status: proposed server definitions, tested locally in the UXP panel. No server templates have been changed. The downloaded Aquarium CSV is a snapshot of the server registry, not an application input.
 
+## Creative render layout — 2026-11-12
+
+Publisher renders use `Production/edits/render/{creative}/{edit}/{task}/{app}/{creative}_{edit}_{task}_v{version}/` with the MOV master, MP4 review and OTIO side by side under that name. `{creative}` is the Aquarium Group under Edits (the `editGroup` token); `{app}` is the software shortname (`ppro`). Each sequence stores its Creative in project metadata as `Buck5CreativeKey`, next to `Buck5EditKey` and `Buck5TaskKey`. Workfiles stay one per project and task under `Production/edits/work/{app}/{task}/{project}_{task}_v{version}.{ext}`, which Desktop builds with the server's `edits_work_task` template. This supersedes the grouped layout below.
+
 ## Grouped Publisher render update — 2026-10-03
 
 Publisher renders now require `editGroup` and use `Production/edits/{editGroup}/{edit}/{task}/ppro/render`. Workfile and publish templates below retain their existing ungrouped layout. Publisher currently builds this destination locally from the mounted project root, without calling `/templates/format`. The fixture documents the future server contract; missing Edit templates do not block Publisher.
@@ -28,9 +32,10 @@ The executable copy is `src/templates/fixture.json`. The first three rows reprod
   "ppro_edit_output_name": "{edit}_{task}_v{version}",
   "ppro_edit_filename": "{@ppro_edit_output_name}.{extension}",
   "ppro_edit_workfile": "{@ppro_edit_root}/work/{@ppro_edit_filename}",
-  "ppro_edit_render": "{@ppro_edit_render_root}/{@ppro_edit_output_name}/{@ppro_edit_filename}",
+  "ppro_edit_render_name": "{editGroup}_{edit}_{task}_v{version}",
+  "ppro_edit_render": "{@ppro_edit_render_root}/{@ppro_edit_render_name}/{@ppro_edit_render_name}.{extension}",
   "ppro_edit_publish": "{@ppro_edit_root}/publish/{@ppro_edit_output_name}/{@ppro_edit_filename}",
-  "ppro_edit_render_root": "{@edits_root}/{editGroup}/{edit}/{task}/ppro/render"
+  "ppro_edit_render_root": "{@edits_root}/render/{editGroup}/{edit}/{task}/ppro"
 }
 ```
 

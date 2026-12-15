@@ -1,8 +1,10 @@
+import { addonName } from './native-addon';
+
 declare const require: (name: string) => unknown;
 
 export async function readLaunchEnvironment(): Promise<unknown> {
   try {
-    const loaded = (await require('buck5-environment.uxpaddon')) as {
+    const loaded = (await require(addonName)) as {
       default?: unknown;
       module?: unknown;
       addon?: unknown;

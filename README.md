@@ -1,14 +1,18 @@
 # BUCK5 Premiere UXP panel
 
+**Internal macOS beta** — [Developer testing](docs/BETA.txt) · [Private artist distribution](docs/MACOS_DISTRIBUTION.md). The current panel exports versioned OTIO and MOV files with optional dependency scanning and MP4 reviews per sequence. See [Desktop Publisher steps](docs/Publishing-steps.md) for progress reporting. Aquarium access for export is read-only. Rehearsal is disabled. Media Encoder starts its entire queue by default.
+
+Build both native architectures with `bun run build:native --sdk /path/to/uxp-hybrid-plugin-sdk`, then run `bun run package:beta`. The ZIP in `dist/release` contains the developer-loadable plugin and instructions. The CCX is a packaging candidate with development signatures. Studio deployment requires separate signing and installation checks.
+
 Native launch discovery is included in all Premiere builds. See the [native add-on setup](docs/HYBRID_ADDON.md) for building the required binaries with Adobe’s SDK. Browser preview remains available without native binaries.
 
 A Bun + Vite + SolidJS + TypeScript panel that connects Premiere to BUCK5 Desktop. Native UXP panel, a browser preview with sample data, and a central plugin config. No CEP bridge, ExtendScript, webview, or local development server inside the shipped plugin.
 
-The [BUCK5 implementation plan](IMPLEMENTATION_PLAN.md) covers the Desktop bridge architecture, Publisher workflow, UXP API client parity, remaining tool integrations, delivery milestones, and acceptance criteria. The connection layer, UXP API client, and Premiere Open/Save drivers are implemented. See [Open/Save usage and validation](docs/WORKFILES.md) for the Shot mapping, folder access, native test results, and Desktop limitations. Publisher sequence/context preview and test-export controls are available; publish registration and export collections remain subsequent work. See [connection validation](docs/CONNECTION_VALIDATION.md) for tested behavior and remaining distribution checks.
+The [BUCK5 implementation plan](IMPLEMENTATION_PLAN.md) covers the Desktop bridge architecture, Publisher workflow, UXP API client parity, remaining tool integrations, delivery milestones, and acceptance criteria. The connection layer, UXP API client, and Premiere Open/Save drivers are implemented. See [Open/Save usage and validation](docs/WORKFILES.md) for the Shot mapping, folder access, native test results, and Desktop limitations. The [Publish pilot](docs/PUBLISH_PILOT.md) includes saved mappings, one ProRes master, FFmpeg review creation and Desktop-driven Aquarium registration. Native host and server acceptance remain open. See [connection validation](docs/CONNECTION_VALIDATION.md) for tested behavior and remaining distribution checks.
 
 ## Quick start
 
-Requirements: Bun 1.3.14+, Premiere Pro 26.2+, and Adobe UXP Developer Tool (UDT), available through Creative Cloud.
+Requirements: Bun 1.3.14+, Premiere Pro 26.2+, Adobe UXP Developer Tool (UDT), available through Creative Cloud, and BUCK network access. `bunfig.toml` installs `@buck5/bridge` and `@buck5/ui-theme` from BUCK's internal registry (`verdaccio.pipeline.nyc.k8s.buck.local`). `@buck5/uxp-client` is the local UXP build of `@buck5/client`, because the published client's transport doesn't run in Premiere.
 
 ```sh
 bun install --frozen-lockfile
@@ -42,11 +46,11 @@ A failed connection retries up to five times with bounded backoff. Disconnect st
 
 ## Open and Save workfiles
 
-When connected, choose the BUCK production and **Allow project folder**, then use **Open workfile** or **Save workfile**. Desktop owns task selection, naming, and versioning; Premiere performs the file operation. Shot files use `ae_shot_workfile` with `.prproj` as requested, including the recipe's existing `ae/work` directory. Save As makes the saved version active. [Full instructions and known limitations](docs/WORKFILES.md).
+The beta shows only Publish. Open, Save and Load remain in development. Use Premiere to open the project before selecting sequences.
 
-## Publisher preview and test export
+## Server export beta
 
-Select a Premiere timeline under **Publisher · export preview**, use the launch production and select an Edit and task, choose an `.epr` preset, use **Resolve output path** to format the BUCK5 render template and find the next available version, then use **Test export**. **Inspect in Desktop** opens the selected sequence in the existing Publisher for validation. This increment does not save the project or register a publish. [Usage, evidence and acceptance checks](docs/PUBLISHER.md).
+Select Premiere sequences, refresh the dock and choose **Set up sequences**. Save the Creative, Edit and Task assignments before opening Desktop Publisher. Use a sandbox workfile for the first test. **Export to server** opens Desktop for validation and execution. The panel reads mapping and version history from Aquarium. All requested output files stay on the server.
 
 ## Commands
 
@@ -89,14 +93,13 @@ src/connection/         Endpoint validation, bridge sessions, lifecycle and sett
 src/workfiles/          Open/Save bridge driver, Premiere adapter and folder permissions
 src/publisher/          Sequence/context inspection, test export and the Desktop Publisher driver (publisher.ts)
 packages/buck5-uxp-client/ Pinned schema, generated SDK/types and native transport
-vendor/buck5-bridge/    Unchanged shared bridge helpers with headless exports
 scripts/               Build validation and CCX packaging
 tests/                 Renderer and emitted-bundle integration tests
 ```
 
-## Make it yours
+## Panel configuration
 
-1. Set `id`, `name`, panel label, dimensions, and permissions in `uxp.config.ts`. Change the release version in `package.json`. Obtain your own plugin ID from Adobe before Marketplace submission.
+1. Keep the private beta ID `com.buck5.premiere.beta` stable in `uxp.config.ts` so updates target the same installation. Increment the release version in `package.json` for each distributed build.
 2. Replace `src/client/App.tsx` with your tool UI. Import components, signals, stores, and control flow from Solid as usual. Put host operations behind `@host`; extend the corresponding types and mock together.
 3. Add assets under `public/` and reference them using relative paths. Add your own plugin/panel icons to the config before distribution if needed.
 4. Keep network permissions restricted to localhost. Filesystem access uses the UXP picker and private plugin data folder for connection settings.
@@ -115,13 +118,13 @@ This is a focused renderer, not full parity with `solid-js/web`: Portal, browser
 
 To add another Adobe host, supply its own adapter, native external module, and host-specific manifest/config. Build and test a separate plugin artifact for that host. Changing a manifest host name alone does not port host operations. After Effects compatibility from the CEP starter is not carried over.
 
-## Packaging
+## Private BUCK distribution
 
 ```sh
 bun run package
 ```
 
-Produces `dist/release/<plugin-id>-<version>.ccx`. It contains the contents of `dist/plugin/` at the archive root and excludes source maps. CCX is a ZIP container; this helper creates a local unsigned archive. Adobe recommends UDT's **Package** action, which is also available using the same `dist/plugin/manifest.json`. Neither workflow publishes anything. Verify installation through Creative Cloud and meet Adobe's listing/metadata requirements before sharing or submitting it.
+This creates a local development archive in `dist/release`. For artists, follow the [private macOS release guide](docs/MACOS_DISTRIBUTION.md). The release command submits the two signed macOS helpers to Apple for notarization. The CCX stays internal to BUCK. After a clean-Mac installation test, share the verified installer and instructions from `dist/artist` through a BUCK-only location. Artists install through Creative Cloud Desktop. No Adobe Marketplace submission is needed.
 
 ## Validation and remaining host checks
 

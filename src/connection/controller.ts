@@ -70,7 +70,7 @@ export class DesktopConnection {
     );
   }
   async launchTool(
-    name: 'OpenDialog' | 'SaveDialog' | 'Publisher',
+    name: 'OpenDialog' | 'SaveDialog' | 'LoaderDialog' | 'Publisher',
     configure: (session: BridgeSession) => unknown,
     args: Record<string, unknown>,
     onClose: (reason: string) => void,

@@ -89,7 +89,11 @@ function fixture() {
       },
       createSetProjectMetadataAction(item, packet, fields) {
         expect(locked && transacting).toBe(true);
-        expect(fields).toEqual(['Buck5EditKey', 'Buck5TaskKey']);
+        expect(fields).toEqual([
+          'Buck5CreativeKey',
+          'Buck5EditKey',
+          'Buck5TaskKey',
+        ]);
         return () => {
           packets.set(String(item), packet);
         };
@@ -137,12 +141,14 @@ const assignment = (
   sequenceId: string,
   editId: string | null = 'edit',
   taskId: string | null = 'task',
-) => ({ sequenceId, assignment: { editId, taskId } });
+  creativeId: string | null = editId ? 'creative' : null,
+) => ({ sequenceId, assignment: { creativeId, editId, taskId } });
 
 test('native runtime is lazy; missing fields read as unmapped without schema writes', async () => {
   const f = fixture();
   expect(f.runtimeCalls).toBe(0);
   expect(await f.host.readAssignment('project', 'a')).toEqual({
+    creativeId: null,
     editId: null,
     taskId: null,
   });
@@ -157,19 +163,22 @@ test('bulk metadata commits once, preserves unrelated fields, supports partial a
   expect(f.transactions).toBe(1);
   expect(JSON.parse(f.packets.get('a') ?? '{}')).toEqual({
     unrelated: 'keep',
+    Buck5CreativeKey: 'creative',
     Buck5EditKey: 'edit',
     Buck5TaskKey: 'task',
   });
   expect(await f.host.readAssignment('project', 'b')).toEqual({
+    creativeId: 'creative',
     editId: 'other',
     taskId: null,
   });
   await f.host.saveAssignments('project', [assignment('a', null, null)]);
   expect(await f.host.readAssignment('project', 'a')).toEqual({
+    creativeId: null,
     editId: null,
     taskId: null,
   });
-  expect(f.registrations).toHaveLength(2);
+  expect(f.registrations).toHaveLength(3);
 });
 test('false schema registration is accepted only after actual field round-trip; failed writes remain failures', async () => {
   const f = fixture();
@@ -186,7 +195,7 @@ test('false schema registration is accepted only after actual field round-trip; 
   ).rejects.toThrow('verify metadata');
   broken.setWrite(true);
   await broken.host.saveAssignments('project', [assignment('a')]);
-  expect(broken.registrations).toHaveLength(4);
+  expect(broken.registrations).toHaveLength(6);
 });
 test('unknown registration failures retry and transaction false never reports persistence', async () => {
   const f = fixture();
@@ -207,6 +216,7 @@ test('one corrupt sequence does not prevent another read; batch preparation fail
   const f = fixture();
   f.failRead('b');
   expect(await f.host.readAssignment('project', 'a')).toEqual({
+    creativeId: null,
     editId: null,
     taskId: null,
   });
@@ -247,9 +257,35 @@ test('concurrent requests serialize and capture their keys before the caller cha
   ]);
   await Promise.all([one, two]);
   expect(await f.host.readAssignment('project', 'a')).toEqual({
+    creativeId: 'creative',
     editId: 'second',
     taskId: null,
   });
-  expect(f.registrations).toHaveLength(2);
+  expect(f.registrations).toHaveLength(3);
   expect(f.transactions).toBe(2);
+});
+test('Creative is stored with the Edit; legacy packets without it read as no Creative', async () => {
+  const f = fixture();
+  f.packets.set(
+    'a',
+    JSON.stringify({ Buck5EditKey: 'edit', Buck5TaskKey: 'task' }),
+  );
+  expect(await f.host.readAssignment('project', 'a')).toEqual({
+    creativeId: null,
+    editId: 'edit',
+    taskId: 'task',
+  });
+  await expect(
+    f.host.saveAssignments('project', [assignment('a', 'edit', 'task', null)]),
+  ).rejects.toThrow('requires a Creative');
+  expect(f.transactions).toBe(0);
+  // A Creative alone (no Edit yet) is a valid partial mapping.
+  await f.host.saveAssignments('project', [
+    assignment('a', null, null, 'creative'),
+  ]);
+  expect(await f.host.readAssignment('project', 'a')).toEqual({
+    creativeId: 'creative',
+    editId: null,
+    taskId: null,
+  });
 });

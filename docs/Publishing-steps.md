@@ -1,66 +1,54 @@
-1. Check timeline and export capabilities
-Confirms the captured export setup is still valid:
-- The same Premiere project is active.
-- The selected timeline still exists.
-- Its dimensions, timing, and In/Out points haven’t changed.
-- The project has a saved path, and a preset and output folder are selected.
-- The timeline is nonempty and uses Full sequence.
-- Native OTIO export is available, and Media Encoder is installed.
-This step only checks the setup.
-2. Check media and proxy paths
-Checks the dependencies used by the selected timeline:
-- Scans audio and video clips, including nested timelines and attached proxies.
-- Checks Premiere’s reported offline status.
-- Verifies that media paths are inside the selected project folder.
-- Reports missing or uninspectable references, including where they occur in the timeline.
-- Recognizes the confirmed /System/Volumes/Data/buck → /buck path alias.
-It does not copy or relink media. It also doesn’t inspect unused project-bin media or independently verify every physical file on disk.
-3. Check preset and paired destinations
-Checks that the export settings and filenames are usable:
-- Confirms the selected preset and output folder haven’t changed.
-- Checks that the preset file is nonempty.
-- Asks Premiere whether the preset produces a MOV.
-- Determines the video filename and matching OTIO filename.
-- Lists the output folder and checks for existing files that would collide.
-For example:
-CraterLake_edit_v003.mov
-CraterLake_edit_v003.otio
-It prepares and checks the destinations; it does not export anything or reserve those filenames.
-4. Create Aquarium Version — skipped in rehearsal
-This is currently a placeholder.
-- Returns skipped.
-- Creates no Aquarium Version or other record.
-Its intended future role is to register the publish before the export is submitted, once the Desktop/API contract is implemented.
-5. Export and verify local OTIO
-This is the first listed step that writes an output file:
-- Requires the source project to have been saved through Publisher.
-- Requires successful media and destination checks.
-- Rechecks dependencies and destinations.
-- Exports the selected full timeline as an OTIO beside the planned MOV.
-- Reads the result and verifies that it is nonempty, valid JSON, and identifies itself as an OTIO Timeline with tracks.
-That verification is a basic structural check; it doesn’t prove that every edit or effect translated correctly.
-If an export was already attempted unsuccessfully, it blocks an automatic overwrite. A previously verified OTIO in the same session is checked again instead of re-exported.
-6. Upload OTIO to Aquarium — skipped in rehearsal
-Another placeholder:
-- Returns skipped.
-- Uploads nothing.
-- Leaves the OTIO in the local output folder.
-Its intended future role is to attach the OTIO to the Aquarium publish.
-7. Submit matching MOV to Media Encoder
-Queues the actual video export:
-- Requires a verified OTIO from this session.
-- Rechecks media dependencies, the OTIO, and destinations.
-- Submits the selected full timeline using the chosen preset and planned MOV path.
-- Records whether Premiere confirmed submission.
-- Prevents duplicate submissions on retry.
-Success means the job was accepted for queuing. It does not mean the MOV has finished rendering or passed quality checks.
-If submission returns an uncertain outcome, automatic resubmission is blocked so you can inspect Media Encoder first.
-8. Report local rehearsal result
-Summarizes the submission:
-- Reports the MOV and OTIO paths.
-- Reminds you to check Media Encoder for completion.
-- States that Aquarium registration and upload were skipped.
-If no queue submission was confirmed—for example, in an OTIO-only run—this step returns skipped. It does not inspect the final rendered video.
-Before these steps: save the project
-When Desktop requests the save during Publish, the panel saves the current Premiere project. For a batch, it saves once for all selected timelines. Running checks alone doesn’t perform that save.
-The first three checks remain locked. Later steps are selectable, but their prerequisites still apply—for example, Media Encoder submission requires a verified OTIO.
+# Desktop Publisher steps
+
+## Server export beta
+
+The [macOS beta](BETA.txt) exports to the server with no Aquarium writes. Media Encoder queue start defaults to on. In Desktop Publisher, **Check dependencies** and **Export MP4** are checked by default for every sequence. Clear individual checkboxes to skip a media and proxy scan or a review.
+
+| Step | Phase | Behavior |
+| --- | --- | --- |
+| Check dependencies | Validating | Optionally scan media and proxy paths. Project, sequence, preset and destination checks still run at export. |
+| Export OTIO | Publishing | Write and verify the full timeline for each selected sequence. |
+| Export MOV | Publishing | Once all timelines are verified, queue the batch once, then wait for each master. |
+| Export MP4 | Publishing | When selected, check the review tools and source dimensions, encode locally, verify and copy to the server. |
+| Report result | Finalizing | Verify the required files and any requested MP4. A failed review blocks success. |
+
+For multiple sequences, **Batch timelines** puts all OTIO rows first. When automatic start is on, the panel requests an AME launch, submits the batch and waits briefly for queue events before requesting a start. Premiere 26.3 or newer is required for automatic start. This affects all waiting jobs. If the start is unconfirmed, start AME's queue manually and retry in the same session to reuse the existing submissions.
+
+For a selected MP4, ffprobe reads video and audio metadata together from the MOV in one invocation. It checks ProRes profile, requested alpha, frame size and count, and stereo audio before encoding. The elapsed time includes starting the shared executable and accessing the server file. Each probe has a 90-second timeout. The panel logs the sampled master check time in milliseconds.
+
+Desktop omits unchecked rows from execution. The panel checks FFmpeg and ffprobe only at the MP4 step. Use Advanced / Diagnostics to check tool availability before saving. A failed MP4 can be retried without saving a new version or resubmitting a completed MOV.
+
+The Premiere panel shows live encoded frame counts, elapsed time, verification and copy status. Existing Desktop builds show a spinner. The [optional Desktop patch](patches/publisher-progress.patch) targets the buck5 repository and needs a separate Desktop build. It advertises `context.acceptsPublishProgress` on MP4 requests. The panel then sends `publish_progress` events with the active item ID, message and optional percentage. Final results still travel through the normal publish response.
+
+## Earlier pilot modes
+
+Desktop runs each phase across the selected sequences. Every row identifies the sequence and its position in the batch. Validation alone leaves the project unchanged. When the artist confirms a production publish, Premiere uses **Save As** once for the batch before validation and export. The new workfile includes pending edits and remains active. Rehearsal saves in place and uses the current workfile number when available.
+
+## Shared production version
+
+By default, the panel previews the next number above the highest version in the open workfile series, the selected render folders and the selected Aquarium Tasks. If the project is at v003, one render is at v007 and another Task is at v012, the project and all selected sequences publish as v013. Only a trailing `_v<digits>` identifies a workfile version. A project without that suffix starts a new series at v001 unless a higher number is needed. Timeline names stay unchanged.
+
+In **Publish to Aquarium** mode, check **Override version** in Edit mappings or the Publish tab. Enter `20` or `v020` to use v020 for the entire batch. The value must be a positive whole number at least as high as Auto. The output previews update together. Uncheck the option to return to Auto. Cancel restores the previous settings. Refreshing the selection or switching to Rehearsal clears the override. **Save mappings** still saves pending changes in place. Desktop performs Save As when the artist confirms the production publish.
+
+The panel rechecks destinations before Save As. The workfile, render folders, MOV, MP4, OTIO, PublishFiles and Aquarium Task Versions use the shared number. If a version is taken before saving, refresh and review the new paths. A later failure leaves the saved project in place. Retry in the same Publisher session reuses it. An unconfirmed save blocks export until the artist inspects the project and reopens Publisher.
+
+| Step | Rehearsal | Production |
+| --- | --- | --- |
+| **Check dependencies** | Check the project, timeline, timing, dimensions, export range, OTIO support, Media Encoder availability, media and proxy paths, MOV preset and MOV and OTIO destinations. | Also check for MP4 collisions and the even dimensions required by H.264. |
+| **Export Medias** | Export and verify full OTIO, submit the selected range to Media Encoder and verify MOV completion. | Also verify ProRes and stereo audio, encode an MP4 locally and verify its server copy. |
+| **Publish to Aquarium** | Omitted | Register three PublishFiles and create one Task Version per sequence. Attach the MP4 and OTIO to that Version. The MOV stays on disk. |
+| **Report result** | Confirm MOV and OTIO. | Confirm delivery of all three files and both attachments. |
+
+## Batch execution
+
+Desktop waits for each row to finish. The first **Export Medias** row queues the entire validated batch before waiting for a render. For each sequence the panel rechecks dependencies and reads back a nonempty OTIO Timeline with tracks before submitting the MOV. The OTIO always covers the full timeline, including when the MOV uses In/Out. A submission failure identifies the affected sequence, even if it occurs while the first row is active.
+
+If automatic queue start is off, start the queue manually in Media Encoder during **Export Medias**. Each row waits for a nonempty MOV and either an encoder completion event or stable file size. Rehearsal ends its media checks there. In production the panel verifies each review before Desktop starts the Aquarium phase.
+
+A retry in the same session reuses confirmed submissions and checks verified output sizes. Uncertain exports or queue submissions require inspection. A partial Aquarium retry skips acknowledged registrations, Versions and attachments. See the [pilot guide](PUBLISH_PILOT.md) for recovery details.
+
+Each attached Media uses the full render basename, including `.mp4` or `.otio`. The OTIO remains a JSON timeline on disk. The panel sends its original bytes as a binary attachment and checks the name, original filename and extension on the uploaded Media. If the name check fails, Retry uses the saved Media key to finish naming without uploading another copy.
+
+Shot Tracker creates a named Media child before its direct Aquarium upload for Edits. BUCK5 Desktop exposes a combined Version upload that creates an empty Media child. The panel saves its key, reads the Media and sends only mismatched fields directly in the body of `PATCH /advanced/items/{key}`. The daemon passes that body to `update_data()`. The panel reads the Media again to verify any correction before reporting success. Aquarium’s internal storage filename stays unchanged.
+
+The media scan includes referenced audio, video, proxies and nested sequences. It excludes unused project-bin items. Effects, LUTs, fonts, MOGRT internals, individual image-sequence members and filesystem symlinks have limited coverage.

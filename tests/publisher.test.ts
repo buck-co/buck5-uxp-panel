@@ -100,17 +100,17 @@ describe('Publisher preflight and test export', () => {
     };
     const entries = [
       {
-        name: 'Edit name_Task name_v001',
+        name: 'Group name_Edit name_Task name_v001',
         nativePath:
-          '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v001',
+          '/buck/work/current/Project name/Production/edits/render/Group name/Edit name/Task name/ppro/Group name_Edit name_Task name_v001',
         isFile: false,
         getMetadata: async () => ({ size: 0 }),
         getEntries: async () => [],
       },
       {
-        name: 'Edit name_Task name_v012',
+        name: 'Group name_Edit name_Task name_v012',
         nativePath:
-          '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v002',
+          '/buck/work/current/Project name/Production/edits/render/Group name/Edit name/Task name/ppro/Group name_Edit name_Task name_v002',
         isFile: false,
         getMetadata: async () => ({ size: 0 }),
         getEntries: async () => [],
@@ -126,7 +126,7 @@ describe('Publisher preflight and test export', () => {
     ];
     const folder = {
       nativePath:
-        '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render',
+        '/buck/work/current/Project name/Production/edits/render/Group name/Edit name/Task name/ppro',
       getMetadata: async () => ({ size: 0 }),
       getEntries: async () => entries,
     };
@@ -147,13 +147,13 @@ describe('Publisher preflight and test export', () => {
     };
     const output = await resolveRenderOutput(files, context, 'mov');
     expect(output).toMatchObject({
-      path: '/buck/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v013/Edit name_Task name_v013.mov',
-      filename: 'Edit name_Task name_v013.mov',
+      path: '/buck/work/current/Project name/Production/edits/render/Group name/Edit name/Task name/ppro/Group name_Edit name_Task name_v013/Group name_Edit name_Task name_v013.mov',
+      filename: 'Group name_Edit name_Task name_v013.mov',
       version: 13,
     });
     expect(output.folder).toBe(folder);
     expect(resolvedFolders).toEqual([
-      `${folder.nativePath}/Edit name_Task name_v013`,
+      `${folder.nativePath}/Group name_Edit name_Task name_v013`,
     ]);
   });
   test('local destinations preserve native mounts and reject invalid roots', () => {
@@ -172,7 +172,7 @@ describe('Publisher preflight and test export', () => {
           '12',
         ),
       ).toBe(
-        `${expectedPrefix}/work/current/Project name/Production/edits/Group name/Edit name/Task name/ppro/render/Edit name_Task name_v012/Edit name_Task name_v012.mov`,
+        `${expectedPrefix}/work/current/Project name/Production/edits/render/Group name/Edit name/Task name/ppro/Group name_Edit name_Task name_v012/Group name_Edit name_Task name_v012.mov`,
       );
     }
     for (const root of ['relative', '/', '/buck/../Project', '/buck/*'])

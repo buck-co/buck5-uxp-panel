@@ -1,4 +1,4 @@
-import type { Message } from '@buck5/bridge/types';
+import type { Message } from '@buck5/bridge';
 
 type Handler = (payload: unknown) => unknown | Promise<unknown>;
 type Pending = {

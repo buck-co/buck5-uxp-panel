@@ -3,12 +3,23 @@ import {
   buckSharedPresetFolder,
   canonicalPath,
 } from '../paths';
-import type { ExportFolder, PickedFile, PublisherFiles } from './types';
+import type {
+  DataFolder,
+  ExportFolder,
+  PickedFile,
+  PublisherFiles,
+} from './types';
 
 declare const require: (name: 'uxp') => {
   os?: { platform?: () => 'darwin' | 'win32' | 'linux' };
+  shell?: { openPath(path: string): Promise<string> };
   storage: {
+    formats: { binary: unknown };
     localFileSystem: {
+      getPluginFolder?(): Promise<{
+        getEntry(name: string): Promise<ExportFolder>;
+      }>;
+      getDataFolder(): Promise<DataFolder>;
       getFileForOpening(options: {
         types: string[];
         allowMultiple: boolean;
@@ -19,7 +30,33 @@ declare const require: (name: 'uxp') => {
   };
 };
 export const publisherFiles: PublisherFiles = {
+  async readMedia(path) {
+    const parent = await accessEditorialFolder(
+      path.slice(0, path.lastIndexOf('/')),
+      false,
+    );
+    const file = (await parent?.getEntries())?.find(
+      (entry) => entry.name === path.split('/').pop(),
+    );
+    if (!file?.read)
+      throw new Error(`Unable to open review attachment: ${path}`);
+    const size = (await file.getMetadata()).size;
+    const data = await file.read({
+      format: require('uxp').storage.formats.binary,
+    });
+    if (!(data instanceof ArrayBuffer) || data.byteLength !== size)
+      throw new Error('Could not read complete attachment.');
+    return data;
+  },
   findFolder: (path) => accessEditorialFolder(path, false),
+  dataFolder: () => require('uxp').storage.localFileSystem.getDataFolder(),
+  async reveal(path) {
+    const shell = require('uxp').shell;
+    if (!shell?.openPath) throw new Error('Opening folders is unavailable.');
+    // openPath resolves with an error message, or an empty string on success.
+    const failure = await shell.openPath(path);
+    if (failure) throw new Error(`Could not open ${path}: ${failure}`);
+  },
   async projectFolder(project) {
     const uxp = require('uxp');
     const path = buckProjectFolder(project, uxp.os?.platform?.() ?? 'darwin');
@@ -43,6 +80,11 @@ export const publisherFiles: PublisherFiles = {
   async listPresets() {
     const fs = require('uxp').storage.localFileSystem;
     const platform = require('uxp').os?.platform?.() ?? 'darwin';
+    if (fs.getPluginFolder) {
+      const bundle = await fs.getPluginFolder();
+      const presets = await bundle.getEntry('presets');
+      return presets.getEntries();
+    }
     const path = buckSharedPresetFolder(platform);
     const normalized = path.replace(/\\/g, '/');
     const url = normalized.startsWith('//')

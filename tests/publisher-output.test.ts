@@ -14,7 +14,7 @@ const context: EditContext = {
   task: { id: 't', name: 'Edit', type: 'Task' },
 };
 const projectRoot = '/buck/work/current/Project';
-const root = `${projectRoot}/Production/edits/Campaign/Main/Edit/ppro/render`;
+const root = `${projectRoot}/Production/edits/render/Campaign/Main/Edit/ppro`;
 
 test('native lookup distinguishes missing children from unavailable mounts without creating folders', async () => {
   let created = 0;
@@ -104,8 +104,10 @@ test('destination inspection of a missing render root creates nothing and includ
     13,
     [12],
   );
-  expect(materialized.folder?.nativePath).toBe(`${root}/Main_Edit_v013`);
-  expect(created).toEqual([`${root}/Main_Edit_v013`]);
+  expect(materialized.folder?.nativePath).toBe(
+    `${root}/Campaign_Main_Edit_v013`,
+  );
+  expect(created).toEqual([`${root}/Campaign_Main_Edit_v013`]);
   files.findFolder = async () => {
     throw new Error('Permission denied');
   };

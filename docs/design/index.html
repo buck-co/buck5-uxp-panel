@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BUCK5 · Publish sequences</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#414346;--surface:#232426;--blue:#85baff;--muted:#b1b5bb;--green:#6bddaa;--amber:#ffca80}
+body{margin:0;background:#131416;color:#f2f3f5;font:12px/1.4 Roboto,Arial,sans-serif}
+button,select{color:inherit;font:inherit;background:#2b2d30;border:1px solid var(--line);border-radius:4px;padding:7px 10px;cursor:pointer}
+button:disabled{opacity:.58;cursor:default}
+button:hover:enabled,select:hover{background:#374e69}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+header,footer,.line,nav,.group{display:flex;align-items:center;gap:8px}
+header,footer,.line{justify-content:space-between}
+header,footer{padding:18px 4vw;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:17px}h2{font-size:14px}
+small,.hint,footer{color:var(--muted);font-size:11px}
+a,.link{color:var(--blue);text-decoration:none}
+.link{padding:4px 0;border:0;background:none}
+nav{flex-wrap:wrap}
+main{background:radial-gradient(#343538 1px,transparent 1px) 0 0/18px 18px,#191b1e;display:grid;place-items:center;min-height:calc(100vh - 136px);padding:22px 8px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:7px;width:min(336px,100%);overflow:hidden;box-shadow:0 18px 50px #0005}
+#stage{width:100%;display:grid;justify-items:center}
+.bar{padding:10px 14px}.bar b{font-size:16px}
+.tools,.title,.foot{background:#1b1c1e}
+.tools{display:flex}
+.tools>*{text-align:center;flex:1;border:none;background:none;border-radius:0;color:var(--muted);padding:10px 0}
+.tools strong{color:white;border-bottom:2px solid var(--blue)}
+
+.inside{border-block:1px solid var(--line)}
+.heading{padding:9px 14px;min-height:44px}
+.columns{padding:6px 14px;background:#1b1c1e;color:var(--muted);font-size:10px;font-weight:bold}
+.rows{max-height:clamp(106px,calc(100vh - 304px),318px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#67696d #1b1c1e}
+.entry{display:block;width:100%;min-height:53px;border:none;border-radius:0;padding:7px 14px;text-align:left;background:var(--surface)}
+.entry:nth-child(odd){background:#2b2d30}
+.entry:hover:enabled{background:#344454}
+.entry:focus-visible{outline-offset:-2px}
+.entry b,.stem{overflow-wrap:anywhere}
+.stem{display:block;color:#d0d2d5;margin-top:3px}
+.accent,.cap{color:var(--blue)}
+.cap{font-weight:bold;font-size:10px}
+.triple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.triple strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere;color:#f2f3f5}
+.good{color:var(--green)}.warning{color:var(--amber)}
+.summary{padding:8px 14px 0;flex-wrap:wrap;gap:2px}
+aside small{display:block;margin-top:6px}
+.summary small{margin-left:auto}
+aside{position:relative;max-height:390px;overflow-y:auto}
+.primary{background:#226cc8;border-color:transparent;font-weight:bold}
+.primary:disabled{background:#414346}
+#publish{width:100%;padding:9px;margin-top:8px;font-size:13px}
+.setup{width:min(680px,100%)}
+.title,.foot,.batch,.delivery{padding:16px 18px;flex-wrap:wrap}
+.body{display:grid;grid-template-columns:194px minmax(0,1fr);border-block:1px solid var(--line)}
+aside{background:#1b1c1e;padding:16px 10px}
+aside button{display:block;width:100%;padding:12px;margin-top:8px;text-align:left;background:none;border:0}
+[aria-pressed=true]{background:#374e69;color:white}
+aside [aria-pressed=true]{background:#263c55}
+.detail{padding:16px 18px;display:grid;gap:14px}
+select,.seg,.path{background:#17181a;border:1px solid var(--line);border-radius:4px}
+.triple select{width:100%;margin-top:5px;color:white}
+.seg{display:inline-flex;padding:2px}
+.seg button{font-size:11px;padding:5px 11px;border:0}
+.seg button[aria-pressed=false]{background:none;color:var(--muted)}
+[role=switch]{border:0;background:none;padding:0;font-size:11px}
+[role=switch]:before{display:inline-block;content:'';width:12px;height:12px;border-radius:16px;background:#85898f;vertical-align:middle;border:2px solid #414346;border-right-width:16px;margin-right:6px}
+[role=switch][aria-checked=true]:before{background:white;border:2px solid #226cc8;border-left-width:16px}
+.path{padding:12px;line-height:1.65;overflow-wrap:anywhere}
+.path .line{margin-bottom:6px}
+.path span{color:var(--blue)}
+#message{text-align:center;color:var(--muted);margin:15px auto 0;max-width:610px;min-height:18px}
+@media(max-width:660px){.body{grid-template-columns:1fr}aside button{display:inline-block;width:49%}.line,.group{flex-wrap:wrap}.triple{grid-template-columns:1fr}.panel{max-width:calc(100vw - 16px)}}
+</style>
+<body>
+<header><div><h1>BUCK5 / Premiere Pro</h1><small>Publish study 04 · 336 px · Interactive fixture · No live operations</small></div>
+<nav aria-label="Simulate a selection">
+<button type="button" data-action="many">10 sequences</button><button type="button" data-action="ready">2 sequences</button><button type="button" data-action="missing">Unmapped</button><button type="button" data-action="stale">Task removed</button><button type="button" data-action="empty">No selection</button>
+</nav></header>
+<main><div style="width:100%"><div id="stage"></div><p id="message" role="status"></p></div></main>
+<footer><a href="https://www.figma.com/design/jE4OyinVePbxuMMmpCmz7u/BUCK5_UXP_PANEL?node-id=38-251">336 px in Figma ↗</a><span>Fixture changes reset on reload or scenario switch.</span><a href="study-01.html">Study 01 · Original four views</a></footer>
+<script>
+// Fixture data only. IDs are stable even when Aquarium names repeat.
+const names = {c1:'Launch',c2:'Evergreen',e1:'Hero_30',e2:'Social_15',e3:'Social_15',
+  t1:'Edit',t2:'Edit',t3:'Edit',t4:'Finishing',t5:'Finishing'}
+const edits = {c1:['e1','e2'],c2:['e3']}
+const tasks = {e1:['t1','t4'],e2:['t2','t5'],e3:['t3']}
+const versions = {t1:'v008',t2:'v004',t3:'v002',t4:'v001',t5:'v001'}
+const fields = ['Creative','Edit','Task']
+const codecs = {hq:'422 HQ',rgb:'4444',rgba:'4444 + Alpha'}
+const stage = document.querySelector('#stage')
+const extra = [
+  ['Teaser 06s','c1','Teaser_06','v002',''],
+  ['Hero 15s','c1','Hero_15','v005',''],
+  ['Square 15s','c3','Square_15','v003','rgb'],
+  ['Vertical 06s','c3','Vertical_06','v002','rgba'],
+  ['Landscape 06s','c3','Landscape_06','v003',''],
+  ['Bumper 06s','c4','Bumper_06','v001',''],
+  ['End card 05s','c4','Endcard_05','v006','rgba'],
+  ['Cutdown 10s','c4','Cutdown_10','v003','']
+]
+Object.assign(names,{c3:'Social',c4:'Retail'})
+const moreRows=extra.map(([name,creative,edit,version,master],i)=>{
+  const e='extraEdit'+i,t='extraTask'+i
+  names[e]=edit
+  names[t]='Edit'
+  edits[creative]??=[]
+  edits[creative].push(e)
+  tasks[e]=[t]
+  versions[t]=version
+  const size=i===2?'1080 × 1080':i===3?'1080 × 1920':'1920 × 1080'
+  return {name,size,frames:24*Number(edit.slice(-2)),ids:[creative,e,t],master}
+})
+let saved, draft, selected, scenario, scroll=0
+function reset(choice){
+  scenario = choice
+  draft = null
+  saved = {master:'hq',range:'Full sequence',rows: [
+    {name:'Hero 30s',size:'3840 × 2160',frames:720,ids:['c1','e1','t1'],master:''},
+    {name:'Social 15s',size:'1080 × 1920',frames:360,ids:['c1','e2','t2'],master:'rgba'}
+  ]}
+  scroll=0
+  if(choice==='many') saved.rows.push(...structuredClone(moreRows))
+  if(choice==='empty') saved.rows=[]
+  if(choice==='missing') Object.assign(saved.rows[1],{ids:['c1','',''],master:''})
+  if(choice==='stale') saved.rows[1].ids[2]='retired'
+  render('Select a row to inspect its Aquarium destination or edit the batch settings.')
+}
+function choices(row){return [Object.keys(edits), edits[row.ids[0]] || [], tasks[row.ids[1]] || []]}
+function issue(row,batch){
+  const i=row.ids.findIndex((id,i)=>!choices(row)[i].includes(id))
+  if(i>=0) return row.ids[i] ? fields[i]+' unavailable' : 'Choose '+fields[i]
+  if(batch.rows.some(r=>r!==row && r.ids[2]===row.ids[2])) return 'Duplicate destination'
+  return ''
+}
+function ready(batch){return batch.rows.length>0 && batch.rows.every(r=>!issue(r,batch))}
+function values(r){return r.ids.map(id=>names[id] || (id?'Unavailable':'Unassigned'))}
+function card(r,i){
+  const error=issue(r,saved)
+  const master=r.master||saved.master
+  const stem=values(r).join('_')+'_'+versions[r.ids[2]]
+  return `<button type="button" class="entry" data-action="inspect" data-key="${i}" title="Edit this mapping">
+    <span class="line"><b>${r.name}</b><small class="${master==='hq'?'':'accent'}">${codecs[master]}</small></span>
+    <span class="stem ${error?'warning':''}">${error||stem}</span></button>`
+}
+function panel(){
+  const count=saved.rows.length, ok=ready(saved)
+  return `<div class="panel">
+    <div class="bar line"><span><b>BUCK5</b>　│　Orbit</span><small><span class="good">●</span>　Connected</small></div>
+    <div class="tools">${['Open','Save','Load'].map(k=>`<button type="button" data-action="${k}">${k} ↗</button>`).join('')}<strong>Publish</strong></div>
+    <div class="bar line">Orbit_Edit_v012.prproj <small>Premiere Pro</small></div>
+    <div class="inside">
+      <div class="line heading"><h2>${count} selected sequences</h2>${count?`<button type="button" class="link" data-action="edit">${ok?'Edit mappings':'Set up sequences'}</button>`:''}</div>
+      ${count?`<div class="line columns">SEQUENCE / OUTPUT FILENAME <span>PRORES</span></div>`:''}
+      <div class="rows">${saved.rows.map(card).join('')}</div>
+    </div>
+    <div class="summary line">
+      ${ok?`<span class="good">●　Ready for review</span><small>${count*3} files　·　${count} Task Versions</small>`:
+      `<span class="warning">●　${count?'Fix the highlighted mappings':'Select sequences in the Premiere Project panel.'}</span>`}
+      ${saved.range==='In/Out'?'<span class="warning">In/Out range · Full OTIO</span>':''}
+    </div>
+    <div class="bar"><div class="line">Production <small>Final review in Desktop Publisher</small></div>
+      <button type="button" class="primary" id="publish" data-action="publish" ${ok?'':'disabled'}>Publish ↗</button></div>
+  </div>`
+}
+function masterControls(target){
+  const raw=target==='batch'?draft.master:draft.rows[selected].master
+  const options=target==='batch'?[['hq','ProRes 422 HQ'],['rgb','ProRes 4444']]:[['','Use batch'],['hq','422 HQ'],['rgb','4444']]
+  const effective=raw||draft.master
+  return `<div class="group"><div class="seg" role="group" aria-label="${target} master">
+    ${options.map(([key,title])=>`<button type="button" data-action="${target}" data-key="${key}" aria-pressed="${key===(raw==='rgba'?'rgb':raw)}">${title}</button>`).join('')}
+    </div><button type="button" role="switch" aria-label="${target} alpha" data-action="${target}Alpha" aria-checked="${effective==='rgba'}" ${!raw||effective==='hq'?'disabled':''}>Alpha</button></div>`
+}
+function destination(r){
+  const error=issue(r,draft)
+  if(error) return `<div class="path warning">${error}. ${error==='Duplicate destination'?'Assign distinct targets for this batch.':'Select a valid Aquarium destination to preview the files.'}</div>`
+  const v=versions[r.ids[2]], stem=values(r).join('_')+'_'+v
+  return `<div class="path"><div class="line"><span class="cap">SERVER DESTINATION</span><small class="good">Auto　${v}</small></div>
+    Orbit/Production/edits/render/${values(r).join('/')}/ppro/<br>${stem}/<br>
+    ${['mov','mp4','otio'].map(ext=>`<span>${stem}.${ext}</span>`).join('<br>')}</div>`
+}
+function setup(){
+  const r=draft.rows[selected]
+  return `<div class="panel setup">
+    <div class="title line"><h2>Set up sequences</h2><small>Orbit　/　Orbit_Edit_v012.prproj</small></div>
+    <div class="batch line"><span>Batch master</span>${masterControls('batch')}
+      <label>Range　<select data-field="range">${['Full sequence','In/Out'].map(s=>`<option ${draft.range===s?'selected':''}>${s}</option>`).join('')}</select></label>
+    </div>
+    <div class="body"><aside><small>SEQUENCES　/　${draft.rows.length}</small>
+      ${draft.rows.map((item,i)=>`<button type="button" data-action="focus" data-key="${i}" aria-pressed="${selected===i}">
+        <span class="${issue(item,draft)?'warning':'good'}">●</span>　${item.name}
+        <small>${issue(item,draft)||names[item.ids[1]]+' · '+(item.master?'Override':'Batch')}</small></button>`).join('')}
+    </aside>
+    <div class="detail">
+      <div class="line"><h2>${r.name}</h2><small>${r.size}　·　24 fps　·　${r.frames} frames</small></div>
+      <div class="triple">${fields.map((f,i)=>`<label class="hint">${f}
+        <select data-field="${i}" ${choices(r)[i].length?'':'disabled'}><option value="">Choose…</option>
+          ${choices(r)[i].map(id=>`<option value="${id}" ${id===r.ids[i]?'selected':''}>${names[id]}</option>`).join('')}
+        </select></label>`).join('')}</div>
+      <div class="line">${masterControls('row')}<small>Stereo</small></div>
+      ${destination(r)}
+    </div></div>
+    <div class="delivery">MOV stays on the server. MP4 and OTIO attach to the same Aquarium Task Version.<br>
+      <small>Source resolution for MOV and MP4　·　FFmpeg review　·　Full sequence OTIO</small></div>
+    <div class="foot line"><small>Saves mappings in the Premiere project.</small>
+      <div class="group"><button type="button" data-action="cancel">Cancel</button><button type="button" class="primary" data-action="apply" ${ready(draft)?'':'disabled'}>Save mappings</button></div></div>
+    </div>`
+}
+function render(note=''){
+  const old=document.activeElement?.dataset
+  const list=stage.querySelector('aside')
+  const offset=list?.scrollTop || 0
+  stage.innerHTML=draft?setup():panel()
+  if(!draft) stage.querySelector('.rows').scrollTop=scroll
+  else {
+    const side=stage.querySelector('aside')
+    const current=side.querySelector('[aria-pressed=true]')
+    side.scrollTop=list?offset:Math.max(0,current.offsetTop-side.offsetTop-60)
+  }
+  document.querySelectorAll('nav button').forEach(b=>{b.setAttribute('aria-pressed',String(scenario===b.dataset.action))})
+  document.querySelector('#message').textContent=note
+  const next=Array.from(stage.querySelectorAll('button,select')).find(el=>old&&
+    ['field','action','key'].every(k=>old[k]===el.dataset[k])&&!el.disabled)
+  if(next) next.focus()
+  else if(old?.action) stage.querySelector(draft?'select[data-field="0"]':'[data-action="edit"]')?.focus()
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b||b.disabled) return
+  const {action,key}=b.dataset
+  if(['many','ready','missing','stale','empty'].includes(action)) return reset(action)
+  if(['Open','Save','Load'].includes(action)) return render('Preview only. BUCK5 Desktop would open '+({Open:'OpenDialog',Save:'SaveDialog',Load:'LoaderDialog'})[action]+'.')
+  if(action==='publish'&&ready(saved)) return render('Preview only. Desktop Publisher would review '+saved.rows.map(r=>r.name+' → '+values(r).join(' / ')+' '+versions[r.ids[2]]).join(' and ')+'. No files or records were written.')
+  scroll=stage.querySelector('.rows')?.scrollTop ?? scroll
+  if(action==='edit'||action==='inspect'){
+    draft=structuredClone(saved)
+    selected=action==='inspect'?Number(key):Math.max(0,draft.rows.findIndex(r=>issue(r,draft)))
+  }
+  if(action==='cancel') draft=null
+  if(action==='apply'&&ready(draft)){
+    saved=draft
+    draft=null
+    return render('Mappings applied to this preview. Publish opens Desktop for comments, validation and execution.')
+  }
+  if(action==='focus') selected=Number(key)
+  if(['batch','row','batchAlpha','rowAlpha'].includes(action)){
+    const target=action.startsWith('batch')?draft:draft.rows[selected]
+    if(action.endsWith('Alpha')) target.master=target.master==='rgba'?'rgb':'rgba'
+    else if(!(key==='rgb'&&target.master==='rgba')) target.master=key
+  }
+  render()
+})
+stage.addEventListener('change',e=>{
+  const field=e.target.dataset.field
+  if(field==='range') draft.range=e.target.value
+  else {
+    const ids=draft.rows[selected].ids
+    ids[Number(field)]=e.target.value
+    ids.fill('',Number(field)+1)
+  }
+  render()
+})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&draft){draft=null;render('Changes discarded.')}})
+reset('many')
+</script>
+</body>
+</html>

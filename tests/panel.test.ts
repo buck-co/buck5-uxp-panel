@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { Window } from 'happy-dom';
 import { build } from 'vite';
+import { addonName, reviewProtocol } from '../src/connection/native-addon';
 import config from '../uxp.config';
 
 // Build the real UXP renderer with the launch-environment adapter exercised by
@@ -34,10 +35,27 @@ function fixture(
   const document = window.document;
   // Make the main browser-template shortcuts unavailable during the test.
   const create = document.createElement.bind(document);
+  let rejectModal = () => {};
+  let resolveModal = () => {};
+  let modalFailure = false;
+  let presetRequests = 0;
   document.createElement = ((tag: string) => {
     if (tag === 'template')
       throw new Error('UXP does not provide browser templates');
-    return create(tag);
+    const node = create(tag);
+    if (tag === 'dialog') {
+      Object.assign(node, {
+        uxpShowModal: (options: { size: { width: number } }) => {
+          expect(options.size.width).toBe(820);
+          if (modalFailure) throw new Error('Window unavailable');
+          return new Promise<void>((resolve, reject) => {
+            resolveModal = resolve;
+            rejectModal = () => reject(new Error('Native title bar close'));
+          });
+        },
+      });
+    }
+    return node;
   }) as typeof document.createElement;
   let panel!: Panel;
   const exported: string[] = [];
@@ -72,9 +90,10 @@ function fixture(
       callback({ addAction: (action) => action() });
       return true;
     },
-    name: 'Test.prproj',
+    save: async () => true,
+    name: 'Test_v001.prproj',
     guid: { toString: () => 'test-guid' },
-    path: '/test/Test.prproj',
+    path: '/test/Test_v001.prproj',
     getActiveSequence: async () => ({
       name: 'Cut 01',
       guid: { toString: () => 'seq-1' },
@@ -105,8 +124,13 @@ function fixture(
     WebSocket,
     fetch: fetcher,
     require(id: string) {
-      if (id === 'buck5-environment.uxpaddon')
+      if (id === addonName)
         return Promise.resolve({
+          reviewProtocol,
+          reviewJob: (action: string) => {
+            expect(action).toBe('check');
+            return 1;
+          },
           readLaunchEnvironment: () => ({
             BUCK_PROJECT: 'project name',
             BUCK_PROJECT_ID: 'project',
@@ -118,11 +142,20 @@ function fixture(
           xmp: { XMPMeta },
           storage: {
             localFileSystem: {
-              getFileForOpening: async () => ({
-                nativePath: '/preset/review.epr',
-                name: 'review.epr',
-                getMetadata: async () => ({ size: 100 }),
-              }),
+              getFileForOpening: async (options: unknown) => {
+                expect(document.querySelector('dialog')).toBeNull();
+                expect(options).toEqual({
+                  types: ['epr'],
+                  allowMultiple: false,
+                });
+                presetRequests++;
+                if (presetRequests === 1) return null;
+                return {
+                  nativePath: '/presets/BUCK_Prores4444.epr',
+                  name: 'BUCK_Prores4444.epr',
+                  getMetadata: async () => ({ size: 2048 }),
+                };
+              },
               getEntryWithUrl: async (url: string) => ({
                 nativePath: decodeURIComponent(url.replace(/^file:\/\//, '')),
                 getEntries: async () => [
@@ -132,6 +165,7 @@ function fixture(
                     'Group',
                     'edit name',
                     'task name',
+                    'conform',
                     'ppro',
                     'render',
                   ].map((name) => ({
@@ -140,6 +174,11 @@ function fixture(
                     isFile: false,
                     getMetadata: async () => ({ size: 0 }),
                   })),
+                  {
+                    name: 'BUCK_Prores422HQ_Stereo.epr',
+                    nativePath: '/preset/BUCK_Prores422HQ_Stereo.epr',
+                    getMetadata: async () => ({ size: 100 }),
+                  },
                   ...exported.map((path) => ({
                     nativePath: path,
                     name: path.split('/').pop(),
@@ -243,6 +282,14 @@ function fixture(
     document,
     panel,
     metadata,
+    rejectModal: () => rejectModal(),
+    resolveModal: () => resolveModal(),
+    failModal(value: boolean) {
+      modalFailure = value;
+    },
+    get presetRequests() {
+      return presetRequests;
+    },
     selectSequences(ids: string[]) {
       selectedSequenceIds = ids;
     },
@@ -342,6 +389,7 @@ describe('production UXP bundle', () => {
     );
     let hierarchyCalls = 0;
     let hierarchyFailure = false;
+    let conformVersion = 'v009';
     let templateCalls = 0;
     const f = fixture(
       (async (url) => {
@@ -371,7 +419,10 @@ describe('production UXP bundle', () => {
                   editGroup: [
                     { editGroupKey: 'group', editGroupName: 'Group' },
                   ],
-                  tasks: [{ taskKey: 'task', taskName: 'task name' }],
+                  tasks: [
+                    { taskKey: 'task', taskName: 'task name' },
+                    { taskKey: 'conform', taskName: 'conform' },
+                  ],
                 },
                 {
                   editKey: 'edit-2',
@@ -384,30 +435,32 @@ describe('production UXP bundle', () => {
               ]
             : path === '/advanced/traverse/edit'
               ? [context.task]
-              : path === '/advanced/traverse/task'
-                ? []
-                : path === '/advanced/traverse/edit-2'
+              : path === '/advanced/traverse/conform'
+                ? [{ data: { name: conformVersion } }]
+                : path === '/advanced/traverse/task'
                   ? []
-                  : path === '/status'
-                    ? { backend: { host: 'fixture' } }
-                    : path === '/projects'
-                      ? [context.project]
-                      : path === '/templates/resolve'
-                        ? { output: context }
-                        : path.includes('/path/')
-                          ? Object.values(context)
-                          : path.endsWith('/sequences')
-                            ? [context.sequence]
-                            : path.endsWith('/shots')
-                              ? [context.edit]
-                              : path.endsWith('/tasks')
-                                ? [context.task]
-                                : {
-                                    user: {
-                                      _key: 'fixture',
-                                      data: { name: 'UXP test user' },
-                                    },
-                                  };
+                  : path === '/advanced/traverse/edit-2'
+                    ? []
+                    : path === '/status'
+                      ? { backend: { host: 'fixture' } }
+                      : path === '/projects'
+                        ? [context.project]
+                        : path === '/templates/resolve'
+                          ? { output: context }
+                          : path.includes('/path/')
+                            ? Object.values(context)
+                            : path.endsWith('/sequences')
+                              ? [context.sequence]
+                              : path.endsWith('/shots')
+                                ? [context.edit]
+                                : path.endsWith('/tasks')
+                                  ? [context.task]
+                                  : {
+                                      user: {
+                                        _key: 'fixture',
+                                        data: { name: 'UXP test user' },
+                                      },
+                                    };
         return new Response(JSON.stringify(data), {
           headers: { 'Content-Type': 'application/json' },
         });
@@ -431,9 +484,6 @@ describe('production UXP bundle', () => {
       expect(
         f.document.querySelector('input[aria-label="BUCK5 API address"]'),
       ).toBeNull();
-      [...f.document.querySelectorAll('button')]
-        .find((item) => item.textContent === 'Advanced / Diagnostics')
-        ?.click();
       const button = (text: string) => {
         const result = [
           ...f.document.querySelectorAll('button, [role="button"]'),
@@ -445,17 +495,36 @@ describe('production UXP bundle', () => {
         if (!result) throw new Error(`Missing ${text}`);
         return result as unknown as HTMLButtonElement;
       };
+      button('Advanced / Diagnostics').click();
       await waitFor('Connected to BUCK5 Desktop.');
+      await waitFor('BUCK FFmpeg 8.1.2 · Tools available');
       expect(root.textContent).toContain('UXP test user');
       expect(f.document.querySelector('[title="Tools ready"]')).not.toBeNull();
-      await waitFor('Sequence assignments');
+      await waitFor('Set up sequences');
+      expect(f.document.querySelector('.publish-heading')?.textContent).toBe(
+        'Publish',
+      );
+      expect(f.document.querySelector('.tool-strip')).toBeNull();
+      for (const tool of ['Open', 'Save', 'Load'])
+        expect(root.textContent).not.toContain(`${tool} ↗`);
       const refreshIcon = button('Refresh selected sequences').querySelector(
         'svg',
       );
       expect(refreshIcon?.namespaceURI).toBe('http://www.w3.org/2000/svg');
       expect(refreshIcon?.querySelectorAll('path').length).toBe(4);
       // UXP renders currentColor strokes black; icons carry a theme hex.
-      expect(refreshIcon?.getAttribute('stroke')).toBe('#9a9a9a');
+      expect(refreshIcon?.getAttribute('width')).toBe('16');
+      expect(refreshIcon?.getAttribute('stroke')).toBe('#c8c8c8');
+      for (const path of refreshIcon?.querySelectorAll('path') ?? [])
+        expect(path.getAttribute('stroke')).toBe('#c8c8c8');
+      expect(root.textContent).toContain('Could not restore sequence metadata');
+      expect(root.textContent).toContain('Test_v001.prproj');
+      expect(root.textContent).toContain('project name');
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      button('Set up sequences').click();
+      await waitFor('Full Sequence');
       expect(button('Full Sequence').getAttribute('aria-pressed')).toBe('true');
       button('In and out').click();
       await settle();
@@ -470,36 +539,26 @@ describe('production UXP bundle', () => {
       const autoStart = f.document.querySelector(
         'input[aria-label="Start render queue in Media Encoder"]',
       ) as unknown as HTMLInputElement;
-      expect(autoStart.checked).toBe(false);
+      expect(autoStart.checked).toBe(true);
+      expect(root.textContent).toContain('Starts the entire AME queue');
+      expect(root.textContent).not.toContain('Publish to Aquarium');
+      expect(root.textContent).not.toContain('Rehearsal');
+      autoStart.checked = false;
+      autoStart.dispatchEvent(new f.window.Event('change') as unknown as Event);
+      expect(root.textContent).toContain('Start AME manually');
       autoStart.checked = true;
       autoStart.dispatchEvent(new f.window.Event('change') as unknown as Event);
       await settle();
       expect(root.textContent).toContain('including other waiting jobs');
 
-      expect(root.textContent).toContain('project name');
-      expect(root.textContent).toContain('Test.prproj');
-      expect(root.textContent).not.toContain('Publisher · export preview');
-      expect(
-        f.document.querySelector(
-          'input[aria-label="Publish multiple sequences"]',
-        ),
-      ).toBeNull();
       expect(hierarchyCalls).toBe(1);
-      expect(root.textContent).toContain('Could not restore sequence metadata');
       f.failMetadata(false);
-      // Bulk Edit/Task and destination checks were removed; rows are set directly.
-      expect(
-        f.document.querySelector('select[aria-label="Publisher Bulk Edit"]'),
-      ).toBeNull();
-      expect(root.textContent).not.toContain('Apply to all selected sequences');
-      expect(root.textContent).not.toContain('Check destinations');
-      expect(root.textContent).not.toContain('Needs destination check');
-      const row = (field: 'Edit' | 'Task', sequence: string) =>
+      const row = (field: 'Creative' | 'Edit' | 'Task', sequence: string) =>
         f.document.querySelector(
           `select[aria-label="${field} for ${sequence}"]`,
         ) as unknown as HTMLSelectElement;
       const assign = async (
-        field: 'Edit' | 'Task',
+        field: 'Creative' | 'Edit' | 'Task',
         sequence: string,
         value: string,
       ) => {
@@ -508,76 +567,238 @@ describe('production UXP bundle', () => {
         element.dispatchEvent(new f.window.Event('change') as unknown as Event);
         await settle();
       };
+      // Edit stays disabled until a Creative is chosen.
+      expect(row('Edit', 'Cut 01').disabled).toBe(true);
+      await assign('Creative', 'Cut 01', 'group');
+      expect(row('Edit', 'Cut 01').disabled).toBe(false);
       await assign('Edit', 'Cut 01', 'edit');
       await assign('Task', 'Cut 01', 'task');
-      const rowTask = row('Task', 'Cut 01');
-      expect(rowTask.value).toBe('task');
-      expect(f.metadataCalls).toBeGreaterThan(0);
+      await waitFor('Group_edit name_task name_v002');
+      expect(f.metadata.has('seq-1')).toBe(false);
+      button('Cancel').click();
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      button('Set up sequences').click();
+      expect(row('Task', 'Cut 01').disabled).toBe(true);
+      await assign('Creative', 'Cut 01', 'group');
+      await assign('Edit', 'Cut 01', 'edit');
+      await assign('Task', 'Cut 01', 'task');
+      await waitFor('Group_edit name_task name_v002');
+      button('Sequence ProRes 4444').click();
+      const alpha = f.document.querySelector(
+        'input[aria-label="Sequence Alpha"]',
+      ) as unknown as HTMLInputElement;
+      expect(alpha.disabled).toBe(false);
+      button('Sequence ProRes 422 HQ').click();
+      expect(alpha.disabled).toBe(true);
+      button('Use batch').click();
+      f.failMetadata(true);
+      button('Save mappings').click();
+      await waitFor('Metadata unavailable');
+      f.failMetadata(false);
+      button('Save mappings').click();
+      await waitFor('Ready for review');
+      expect(f.metadata.get('seq-1')).toContain('Buck5CreativeKey');
       expect(f.metadata.get('seq-1')).toContain('Buck5EditKey');
       expect(f.metadata.get('seq-1')).toContain('task');
-      expect(hierarchyCalls).toBe(1);
-      f.failMetadata(true);
-      await assign('Edit', 'Cut 01', 'edit-2');
-      expect(rowTask.value).toBe('');
-      expect(root.textContent).toContain('Could not save sequence metadata');
-      expect(f.metadataCalls).toBeGreaterThan(0);
-      expect(hierarchyCalls).toBe(1);
-      f.failMetadata(false);
-      await assign('Edit', 'Cut 01', 'edit');
-      await assign('Task', 'Cut 01', 'task');
-      expect(rowTask.value).toBe('task');
       expect(templateCalls).toBe(0);
-      expect(button('Rehearse in Desktop').disabled).toBe(true);
-      button('Advanced export settings').click();
-      button('Browse MOV preset').click();
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'false',
+      );
+      expect(root.textContent).toContain('Group_edit name_task name_v002');
+      const entry = button('Edit mapping for Cut 01');
+      expect(entry.tagName).toBe('DIV');
+      expect(entry.querySelector('.sequence-name')?.textContent).toBe('Cut 01');
+      expect(entry.querySelector('.output-name')?.textContent).toBe(
+        'Group_edit name_task name_v002.mov',
+      );
+      expect(entry.querySelector('.sequence-codec')?.textContent).toBe(
+        'ProRes 422 HQ',
+      );
+      expect(entry.querySelectorAll('.sequence-line').length).toBe(2);
+      expect(root.textContent).not.toContain('Locate preset');
+      f.failModal(true);
+      button('Edit mappings').click();
+      await waitFor('Window unavailable');
+      expect(f.document.querySelector('dialog')).toBeNull();
+      f.failModal(false);
+      for (const close of ['reject', 'resolve', 'event', 'escape']) {
+        button('Edit mappings').click();
+        await settle();
+        expect(f.document.querySelectorAll('dialog').length).toBe(1);
+        expect(
+          button('Set up Cut 01').querySelector('.choice-name')?.textContent,
+        ).toBe('Cut 01');
+        button('Sequence ProRes 4444').click();
+        expect(root.textContent).not.toContain('Locate preset');
+        if (close === 'reject') f.rejectModal();
+        else if (close === 'resolve') f.resolveModal();
+        else
+          f.document
+            .querySelector('dialog')
+            ?.dispatchEvent(
+              new f.window.Event(close === 'event' ? 'close' : 'cancel'),
+            );
+        await settle();
+        expect(f.document.querySelector('dialog')).toBeNull();
+        expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+          'false',
+        );
+        expect(entry.querySelector('.sequence-codec')?.textContent).toBe(
+          'ProRes 422 HQ',
+        );
+      }
+      entry.dispatchEvent(
+        new f.window.KeyboardEvent('keydown', {
+          key: 'Enter',
+        }) as unknown as Event,
+      );
       await settle();
-      expect(button('Rehearse in Desktop').disabled).toBe(false);
-      expect(
-        f.document.querySelector('input[aria-label="Find sequences"]'),
-      ).toBeNull();
-      expect(
-        f.document.querySelector('input[aria-label^="Export sequence"]'),
-      ).toBeNull();
+      button('Sequence ProRes 4444').click();
+      button('Save mappings').click();
+      await waitFor('Locate preset');
+      expect(f.document.querySelector('dialog')).toBeNull();
+      button('Locate preset').click();
+      await settle();
+      expect(f.presetRequests).toBe(1);
+      button('Edit mappings').click();
+      await settle();
+      expect(f.document.querySelector('dialog')).not.toBeNull();
+      button('Cancel').click();
+      button('Locate preset').click();
+      await waitFor('Ready for review');
+      expect(f.presetRequests).toBe(2);
+      expect(entry.querySelector('.sequence-codec')?.textContent).toBe(
+        'ProRes 4444',
+      );
       f.selectSequences(['seq-1', 'seq-2', 'non-sequence-clip']);
       button('Refresh selected sequences').click();
-      await waitFor('2 sequence(s) selected');
-      expect(button('Rehearse in Desktop').disabled).toBe(true);
+      await waitFor('2 selected sequences');
+      await settle();
+      expect(root.textContent).toContain('4 required · 2 optional');
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      button('Set up sequences').click();
+      await waitFor('Group_edit name_task name_v002.mov');
+      await assign('Creative', 'Cut 02', 'group');
       await assign('Edit', 'Cut 02', 'edit');
       await assign('Task', 'Cut 02', 'task');
-      expect(row('Task', 'Cut 02').value).toBe('task');
-      expect(button('Rehearse in Desktop').disabled).toBe(false);
-      expect(hierarchyCalls).toBe(2);
+      await waitFor('Duplicate destination');
+      expect(button('Save mappings').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      await assign('Task', 'Cut 02', 'conform');
+      const batchInput = () =>
+        f.document.querySelector(
+          'input[aria-label="Batch version"]',
+        ) as unknown as HTMLInputElement;
+      const toggleOverride = () => {
+        const toggle = f.document.querySelector(
+          'input[aria-label="Override version"]',
+        ) as unknown as HTMLInputElement;
+        toggle.checked = !toggle.checked;
+        toggle.dispatchEvent(new f.window.Event('change') as unknown as Event);
+      };
+      const typeVersion = (value: string) => {
+        const input = batchInput();
+        input.value = value;
+        input.dispatchEvent(new f.window.Event('input') as unknown as Event);
+      };
+      await waitFor('Group_edit name_conform_v010.mov');
+      for (const [cut, task] of [
+        ['Cut 01', 'task name'],
+        ['Cut 02', 'conform'],
+      ]) {
+        const row = button(`Edit mapping for ${cut}`);
+        expect(row.querySelector('.output-name')?.textContent).toBe(
+          `Group_edit name_${task}_v010.mov`,
+        );
+      }
+      expect(batchInput().disabled).toBe(true);
+      expect(batchInput().value).toBe('v010');
+      toggleOverride();
+      expect(batchInput().disabled).toBe(false);
+      typeVersion('9');
+      expect(root.textContent).toContain('Choose v010 or higher');
+      expect(button('Save mappings').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      typeVersion('v020');
+      await waitFor('Group_edit name_conform_v020.mov');
+      expect(root.textContent).toContain('Group_edit name_task name_v020.mov');
+      // A new Aquarium Version appeared while the setup window was open.
+      conformVersion = 'v020';
+      button('Save mappings').click();
+      await waitFor('Choose v021 or higher');
+      expect(f.metadata.has('seq-2')).toBe(false);
+      expect(batchInput().value).toBe('v020');
+      typeVersion('25');
+      button('Save mappings').click();
+      await waitFor('Ready for review');
+      expect(f.document.querySelector('dialog')).toBeNull();
+      expect(batchInput().value).toBe('25');
+      expect(root.textContent).toContain('Group_edit name_conform_v025.mov');
+      typeVersion('');
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      typeVersion('030');
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'false',
+      );
+      expect(root.textContent).toContain('Group_edit name_task name_v030.mov');
+      expect(root.textContent).toContain('Group_edit name_conform_v030.mov');
+      button('Edit mappings').click();
+      typeVersion('31');
+      button('Cancel').click();
+      expect(batchInput().value).toBe('030');
+      toggleOverride();
+      expect(batchInput().value).toBe('v021');
+      await waitFor('Group_edit name_conform_v021.mov');
+      button('Edit mappings').click();
+      for (const [cut, task, codec] of [
+        ['Cut 01', 'task name', '4444'],
+        ['Cut 02', 'conform', '422 HQ'],
+      ]) {
+        const dockRow = button(`Edit mapping for ${cut}`);
+        expect(dockRow.querySelector('.sequence-name')?.textContent).toBe(cut);
+        const output = `Group_edit name_${task}_v021.mov`;
+        expect(dockRow.querySelector('.output-name')?.textContent).toBe(output);
+        expect(dockRow.querySelector('.sequence-codec')?.textContent).toBe(
+          `ProRes ${codec}`,
+        );
+        button(`Set up ${cut}`).click();
+        expect(
+          f.document.querySelector('.destination .output-name')?.textContent,
+        ).toBe(output);
+      }
+      await assign('Edit', 'Cut 02', 'edit-2');
+      expect(row('Task', 'Cut 02').value).toBe('');
+      button('Cancel').click();
       const beforeFailure = f.metadata.get('seq-1');
       hierarchyFailure = true;
       button('Refresh selected sequences').click();
       await waitFor('Editorial data could not be loaded');
       expect(f.metadata.get('seq-1')).toBe(beforeFailure);
-      expect(button('Rehearse in Desktop').disabled).toBe(true);
+      expect(button('Export to server').getAttribute('aria-disabled')).toBe(
+        'true',
+      );
       hierarchyFailure = false;
       button('Refresh selected sequences').click();
+      await waitFor('Group_edit name_task name_v021');
       await settle();
-      await waitFor(
-        'Editorial data loaded. Review the Edit and Task for each sequence.',
-      );
-      expect(rowTask.value).toBe('task');
-      expect(f.metadataCalls).toBeGreaterThan(0);
-      expect(hierarchyCalls).toBe(4);
       button('Disconnect').click();
       expect(root.textContent).not.toContain('UXP test user');
       expect(f.document.querySelector('[title="Tools ready"]')).toBeNull();
       f.panel.destroy();
       f.panel.create(root);
-      await waitFor('Connected as UXP test user');
-      await settle();
-      await waitFor(
-        'Editorial data loaded. Review the Edit and Task for each sequence.',
-      );
-      expect(row('Task', 'Cut 01').value).toBe('task');
+      await waitFor('Group_edit name_task name_v021');
       expect(f.metadataCalls).toBeGreaterThan(0);
-      expect(hierarchyCalls).toBe(5);
       f.selectSequences(['non-sequence-clip']);
       button('Refresh selected sequences').click();
-      await waitFor('0 sequence(s) selected');
+      await waitFor('0 selected sequences');
       expect(root.textContent).toContain('Select sequences in Premiere');
       expect(row('Task', 'Cut 01')).toBeNull();
 
@@ -604,8 +825,8 @@ describe('production UXP bundle', () => {
     expect(f.calls).toBe(0);
     expect(root.textContent).not.toContain('Active project');
     expect(root.textContent).not.toContain('Workfiles');
-    const advanced = [...f.document.querySelectorAll('button')].find(
-      (item) => item.textContent === 'Advanced / Diagnostics',
+    const advanced = [...f.document.querySelectorAll('div')].find(
+      (item) => item.getAttribute('aria-label') === 'Advanced / Diagnostics',
     );
     advanced?.click();
     expect(

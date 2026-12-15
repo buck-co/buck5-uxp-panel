@@ -21,7 +21,7 @@ export function renderPathSuffix(
   version: string,
 ) {
   if (!context.editGroup?.id)
-    throw new Error('Select an Edit with a valid Edit Group.');
+    throw new Error('Select a Creative for the Edit.');
   const ext = extension.replace(/^\./, '').toLowerCase();
   if (!/^[a-z0-9]+$/.test(ext)) throw new Error('Invalid render extension.');
   if (
@@ -31,10 +31,12 @@ export function renderPathSuffix(
       Number(version) < 1)
   )
     throw new Error('Invalid render version.');
-  const edit = renderToken(context.edit.name),
+  const creative = renderToken(context.editGroup.name),
+    edit = renderToken(context.edit.name),
     task = renderToken(context.task.name);
-  const stem = `${edit}_${task}_v${version === '*' ? '*' : String(Number(version)).padStart(3, '0')}`;
-  return `/Production/edits/${renderToken(context.editGroup.name)}/${edit}/${task}/${PREMIERE_APP_TOKEN}/render/${stem}/${stem}.${ext}`;
+  const stem = `${creative}_${edit}_${task}_v${version === '*' ? '*' : String(Number(version)).padStart(3, '0')}`;
+  // edits/render/<creative>/<edit>/<task>/<app>/<stem>/<stem>.<ext>
+  return `/Production/edits/render/${creative}/${edit}/${task}/${PREMIERE_APP_TOKEN}/${stem}/${stem}.${ext}`;
 }
 
 /** Temporary local destination contract until Edit templates are available. */

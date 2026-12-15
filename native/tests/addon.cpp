@@ -49,7 +49,9 @@ int main(int argc, char** argv) {
     addon_env__ env;
     auto exports = env.allocate();
     if (init(&env, exports, std::move(api)) != exports || !env.error.empty()) return 4;
-    if (exports->properties.size() != 1 || !exports->properties.count("readLaunchEnvironment")) return 5;
+    if (exports->properties.size() != 3 || !exports->properties.count("reviewJob") || !exports->properties.count("readLaunchEnvironment")) return 5;
+    if (!exports->properties.count("reviewProtocol") ||
+        exports->properties.at("reviewProtocol")->text != "buck-ffmpeg-8.1.2-v5") return 9;
     const std::string scenario = argv[2];
     env.rejectObjects = scenario == "api-failure";
     auto result = exports->properties.at("readLaunchEnvironment")->callback(&env, nullptr);

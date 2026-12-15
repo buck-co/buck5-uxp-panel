@@ -1,0 +1,64 @@
+BUCK5 Beta for Premiere Pro on macOS
+Internal server export test
+
+This beta writes real project files and renders to the BUCK server.
+Use an approved test project and check the destinations before exporting.
+Publish is the only view. Use Premiere to open and save projects.
+The panel reads Aquarium mappings and version history. It creates no
+PublishFiles, Task Versions or media uploads. Rehearsal is disabled.
+
+Before you start
+
+1. Mount the BUCK server. Use Premiere Pro 26.3 or later with matching
+   Adobe Media Encoder for automatic queue start. On Premiere 26.2,
+   start the queue manually.
+2. Check Media Encoder for other waiting jobs. Automatic start is on by
+   default and runs the entire queue. Turn it off in Edit mappings if
+   you want to start the queue yourself.
+3. Launch Premiere through BUCK5 Desktop for the test project.
+
+Load the beta
+
+1. Extract the ZIP locally and keep the BUCK5 Beta folder intact.
+2. In UXP Developer Tool, add BUCK5 Beta/manifest.json and load the
+   plugin into Premiere. Open BUCK5 Beta. Check that the project and
+   Desktop connection are correct.
+3. For MP4 reviews, open Advanced / Diagnostics. Check for "BUCK FFmpeg 8.1.2" and
+   "Tools available". For MP4, both tools must be executable in
+   /System/Volumes/Data/buck/globalprefs/PIPELINE/Repository/ffmpeg/8.1.2/platform-osx/bin
+
+The beta has its own plugin ID. It uses development signatures. If
+macOS or Adobe blocks loading, report the exact message to Pipeline.
+Keep system security settings intact.
+
+Test a batch
+
+1. Open a saved project under Production/edits/work/<task>/ppro.
+   Select sequences in the Premiere Project panel and refresh Publish.
+2. Choose Set up sequences or Edit mappings. Check each Creative, Edit
+   and Task. Verify the output name, ProRes setting and export range.
+   Saving changed mappings also saves pending Premiere edits in place.
+3. Use Auto or choose Override version for the entire batch. Manual
+   values must be at least the suggested number.
+4. Select Export to server. Review the batch in Desktop Publisher.
+   Check dependencies and Export MP4 are on by default per sequence.
+   Uncheck the first to skip the media and proxy scan. Uncheck the
+   second to skip the review. OTIO and MOV remain required.
+   Run Check leaves the project unchanged. Confirming the export saves
+   a new .prproj first. All selected outputs share its version.
+5. Publishing exports all timelines first, then queues the MOVs.
+   If automatic start fails, start the existing jobs in Media Encoder
+   and click Retry in the same Desktop session.
+   Watch BUCK5 Beta in Premiere during Export MP4. It shows FFmpeg
+   frame progress and elapsed time, then verification and server copy.
+   Older Desktop builds keep showing a spinner during this step.
+6. Check each MOV, full-timeline OTIO and requested MP4 in
+   Production/edits/render/<creative>/<edit>/<task>/ppro/<stem>/.
+   Check playback, dimensions and audio. The MP4 is encoded locally
+   before the verified copy is placed on the server.
+
+If a step fails, check the active project and existing files before
+retrying. Don't delete or replace existing renders. Report the panel
+version, macOS and Premiere versions, sequence name, destination and
+the exact error to Pipeline. Unload BUCK5 Beta in UXP Developer Tool
+when testing is complete.

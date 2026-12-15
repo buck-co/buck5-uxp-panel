@@ -37,8 +37,6 @@ export interface HostExportPlan {
   project: WorkProject;
   sequence: SequenceInfo;
   presetPath: string;
-  /** Independent timeline export preset for the MP4 preview. */
-  previewPresetPath?: string;
   outputFolder: string;
   /** Canonical render path resolved locally from the mounted project root. */
   outputPath?: string;
@@ -73,18 +71,33 @@ export interface PickedFile {
   name: string;
   isFile?: boolean;
   getMetadata(): Promise<{ size: number }>;
-  read?(): Promise<unknown>;
+  read?(options?: { format: unknown }): Promise<unknown>;
+  /** Optional UXP entry operation. Publish never removes existing media. */
+  delete?(): Promise<unknown>;
 }
 export interface ExportFolder {
+  prepare?(): Promise<void>;
   nativePath: string;
   getEntries(): Promise<PickedFile[]>;
   createFolder?(name: string): Promise<ExportFolder>;
 }
 export interface PublisherFiles {
+  readMedia?: (path: string) => Promise<ArrayBuffer>;
   projectFolder(project: string): Promise<ExportFolder>;
   pickPreset(): Promise<PickedFile | null>;
   listPresets(): Promise<PickedFile[]>;
   pickFolder(): Promise<ExportFolder | null>;
   findFolder(path: string): Promise<ExportFolder | null>;
   resolveFolder(path: string): Promise<ExportFolder>;
+  /** Opens a folder in Finder/Explorer (needs the launchProcess permission). */
+  reveal?(path: string): Promise<void>;
+  /** The plugin's private data folder, for the publish recovery record. */
+  dataFolder?(): Promise<DataFolder>;
+}
+export interface DataFolder {
+  getEntry(name: string): Promise<{ read(): Promise<string> }>;
+  createFile(
+    name: string,
+    options: { overwrite: boolean },
+  ): Promise<{ write(value: string): Promise<unknown> }>;
 }

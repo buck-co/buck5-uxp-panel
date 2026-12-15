@@ -1,7 +1,0 @@
-{
-  "name": "@buck5/bridge",
-  "version": "0.13.3",
-  "type": "module",
-  "license": "UNLICENSED",
-  "exports": { "./headless": "./src/lib/websocket-bridge.ts", "./types": "./src/lib/types.ts" }
-}

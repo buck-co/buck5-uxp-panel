@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { version } from '../package.json';
+import { masterFiles } from '../src/publisher/masters';
 import config from '../uxp.config';
 import { addonName, hybridAssets } from './hybrid-assets';
 import { outputs } from './outputs';
@@ -14,7 +15,7 @@ export async function validateBuild(directory: string = outputs.plugin) {
     manifest.version !== version ||
     manifest.host.app !== config.host.app ||
     manifest.entrypoints[0].id !== config.panel.id ||
-    manifest.host.minVersion !== '26.2.0'
+    manifest.host.minVersion !== config.host.minVersion
   )
     throw new Error('Manifest does not match uxp.config.ts.');
   const html = await readFile(resolve(directory, manifest.main), 'utf8');
@@ -26,6 +27,14 @@ export async function validateBuild(directory: string = outputs.plugin) {
     !js.includes(addonName)
   )
     throw new Error('Hybrid manifest or native integration missing.');
+  for (const name of Object.values(masterFiles)) {
+    const preset = await readFile(resolve(directory, 'presets', name), 'utf8');
+    if (
+      !preset.includes('<DoAudio>true</DoAudio>') ||
+      !preset.includes('<DoVideo>true</DoVideo>')
+    )
+      throw new Error(`Expected audio and video in ${name}`);
+  }
   const assets = await hybridAssets(directory);
   console.log(
     `Hybrid architectures: ${assets.map((asset) => asset.fileName.split('/').slice(0, 2).join('/')).join(', ')}`,

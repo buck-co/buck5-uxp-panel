@@ -1,131 +1,58 @@
-/* biome-ignore-all lint/a11y/useSemanticElements: Premiere UXP requires flex rows rather than native HTML tables. */
-/* biome-ignore-all lint/a11y/useFocusableInteractive: Table rows are not interactive; their native form controls provide keyboard focus. */
-import { For, Show } from 'solid-js';
-import type { SequenceAssignment } from '../publisher/assignments';
-import type { Entity, SequenceInfo } from '../publisher/types';
+import { For } from 'solid-js';
+import { creativesOf, type SequenceAssignment } from '../publisher/assignments';
+import type { PublisherEdit, SequenceInfo } from '../publisher/types';
+
+export type MappingKey = 'creativeId' | 'editId' | 'taskId';
 
 export default function SequenceAssignments(props: {
-  sequences: SequenceInfo[];
-  edits: Entity[];
-  tasks: Record<string, Entity[]>;
-  rows: Record<string, SequenceAssignment>;
-  results: Record<string, string>;
+  sequence: SequenceInfo;
+  row: SequenceAssignment;
+  edits: PublisherEdit[];
   disabled: boolean;
-  change: (
-    id: string,
-    field: 'editId' | 'taskId' | 'version',
-    value: string,
-  ) => void;
+  change: (field: MappingKey, value: string) => void;
 }) {
+  const choices = (key: MappingKey) => {
+    const edits = props.edits.filter(
+      (e) => e.editGroup.id === props.row.creativeId,
+    );
+    if (key === 'creativeId') return creativesOf(props.edits);
+    if (key === 'editId') return edits;
+    return edits.find((e) => e.id === props.row.editId)?.tasks ?? [];
+  };
   return (
-    <div>
-      <div class="card-heading">Sequence assignments</div>
-      <p class="connection-message">
-        Each sequence has its own destination. Blank version uses the next
-        available version. Edit and Task assignments are stored on each
-        sequence. Save the Premiere project to keep them on disk.
-      </p>
-      <div
-        role="table"
-        aria-label="Sequence publishing assignments"
-        style={{ overflow: 'auto' }}
-      >
-        <div
-          role="row"
-          style={{ display: 'flex', 'min-width': '620px', gap: '8px' }}
-        >
-          <span role="columnheader" style={{ flex: '2' }}>
-            Sequence
-          </span>
-          <span role="columnheader" style={{ flex: '1' }}>
-            Edit
-          </span>
-          <span role="columnheader" style={{ flex: '1' }}>
-            Task
-          </span>
-          <span role="columnheader" style={{ width: '80px' }}>
-            Version
-          </span>
-        </div>
-        <For each={props.sequences}>
-          {(sequence, index) => (
-            <div>
-              <div
-                role="row"
-                style={{
-                  display: 'flex',
-                  'min-width': '620px',
-                  gap: '8px',
-                  'margin-top': '8px',
-                }}
+    <div class="mapping-fields">
+      <For each={['creativeId', 'editId', 'taskId'] as const}>
+        {(key, i) => {
+          const label = ['Creative', 'Edit', 'Task'][i()];
+          return (
+            <label class="mapping-field">
+              <span>{label}</span>
+              <select
+                class="field-value"
+                aria-label={`${label} for ${props.sequence.name}`}
+                disabled={props.disabled || !choices(key).length}
+                onChange={(event) =>
+                  props.change(key, event.currentTarget.value)
+                }
               >
-                <span role="cell" style={{ flex: '2' }}>
-                  {index() + 1}/{props.sequences.length} - {sequence.name}
-                </span>
-                <select
-                  style={{ flex: '1' }}
-                  aria-label={`Edit for ${sequence.name}`}
-                  disabled={props.disabled}
-                  onChange={(e) =>
-                    props.change(sequence.id, 'editId', e.currentTarget.value)
-                  }
-                >
-                  <option value="" selected={!props.rows[sequence.id]?.editId}>
-                    Choose Edit…
-                  </option>
-                  <For each={props.edits}>
-                    {(edit) => (
-                      <option
-                        value={edit.id}
-                        selected={props.rows[sequence.id]?.editId === edit.id}
-                      >
-                        {edit.name}
-                      </option>
-                    )}
-                  </For>
-                </select>
-                <select
-                  style={{ flex: '1' }}
-                  aria-label={`Task for ${sequence.name}`}
-                  disabled={props.disabled || !props.rows[sequence.id]?.editId}
-                  onChange={(e) =>
-                    props.change(sequence.id, 'taskId', e.currentTarget.value)
-                  }
-                >
-                  <option value="" selected={!props.rows[sequence.id]?.taskId}>
-                    Choose Task…
-                  </option>
-                  <For
-                    each={props.tasks[props.rows[sequence.id]?.editId] ?? []}
-                  >
-                    {(task) => (
-                      <option
-                        value={task.id}
-                        selected={props.rows[sequence.id]?.taskId === task.id}
-                      >
-                        {task.name}
-                      </option>
-                    )}
-                  </For>
-                </select>
-                <input
-                  style={{ width: '80px' }}
-                  aria-label={`Version for ${sequence.name}`}
-                  placeholder="Auto"
-                  value={props.rows[sequence.id]?.version ?? ''}
-                  disabled={props.disabled}
-                  onChange={(e) =>
-                    props.change(sequence.id, 'version', e.currentTarget.value)
-                  }
-                />
-              </div>
-              <Show when={props.results[sequence.id]}>
-                {(result) => <p class="connection-message">{result()}</p>}
-              </Show>
-            </div>
-          )}
-        </For>
-      </div>
+                <option value="" selected={!props.row[key]}>
+                  Choose…
+                </option>
+                <For each={choices(key)}>
+                  {(item) => (
+                    <option
+                      value={item.id}
+                      selected={item.id === props.row[key]}
+                    >
+                      {item.name}
+                    </option>
+                  )}
+                </For>
+              </select>
+            </label>
+          );
+        }}
+      </For>
     </div>
   );
 }

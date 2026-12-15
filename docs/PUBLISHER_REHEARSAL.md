@@ -1,5 +1,7 @@
 # Premiere Publisher rehearsal
 
+For the current MOV and OTIO rehearsal, follow [Desktop Publisher steps](Publishing-steps.md) and the [pilot guide](PUBLISH_PILOT.md). The earlier workflow below is retained for reference.
+
 ## Development pacing and step selection
 
 `bun run dev` pauses one second before each Publisher step. Restart the watcher after changing this build setting (it reloads the plugin itself), then reopen Publisher:

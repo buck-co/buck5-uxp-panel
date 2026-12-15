@@ -1,6 +1,6 @@
 import { errorMessage } from '../connection/errors';
 import { canonicalPath } from '../paths';
-import { previewPresetName } from './aquarium';
+
 import {
   resolveMappingContext,
   restoreSequenceMapping,
@@ -9,6 +9,7 @@ import {
   versionFromName,
 } from './assignments';
 import { type RenderOutput, resolveRenderOutput } from './output';
+import { formatEditRenderPath } from './paths';
 import type {
   EditContext,
   Entity,
@@ -21,28 +22,6 @@ import type {
   SequenceInfo,
   SourceProject,
 } from './types';
-
-/** The preset preselected when the shared presets folder is available. */
-export function defaultPreset(presets: PickedFile[]) {
-  return (
-    presets.find(
-      (item) =>
-        item.name.replace(/\.epr$/i, '').toLowerCase() === 'buck_prores422hq',
-    ) ?? null
-  );
-}
-
-/** The fixed MP4 preview preset; required for every publish. */
-export async function findPreviewPreset(files: PublisherFiles) {
-  const matches = (await files.listPresets()).filter(
-    (item) => item.name === previewPresetName,
-  );
-  if (matches.length !== 1 || (await matches[0].getMetadata()).size <= 0)
-    throw new Error(
-      `A readable ${previewPresetName} is required in the shared AME presets folder.`,
-    );
-  return matches[0].nativePath;
-}
 
 /**
  * Assignment rows after a refresh. Choices made this session win (including
@@ -59,6 +38,7 @@ export async function buildSequenceRows(
   for (const sequence of sequences) {
     const before = previous[sequence.id];
     let stored: SequenceEditMapping = {
+      creativeId: before?.creativeId || null,
       editId: before?.editId || null,
       taskId: before?.taskId || null,
     };
@@ -77,6 +57,7 @@ export async function buildSequenceRows(
     const restored = restoreSequenceMapping(edits, stored);
     rows[sequence.id] = {
       sequenceId: sequence.id,
+      creativeId: restored.creativeId ?? '',
       editId: restored.editId ?? '',
       taskId: restored.taskId ?? '',
       version: before?.version ?? String(versionFromName(sequence.name) ?? ''),
@@ -88,6 +69,60 @@ export async function buildSequenceRows(
 export interface Destination {
   context: EditContext;
   output: RenderOutput;
+}
+
+/** Use the same lower bound for the preview and the last check before Save As. */
+export function batchVersion(
+  candidates: ReadonlyMap<string, Destination>,
+  minimum: number,
+  override?: string,
+) {
+  let automatic = minimum;
+  for (const { output } of candidates.values())
+    automatic = Math.max(automatic, output.version);
+  if (override === undefined)
+    return { automatic, version: automatic, error: '' };
+  const digits = /^v?(\d+)$/i.exec(override.trim())?.[1];
+  const version = Number(digits);
+  const error =
+    !Number.isSafeInteger(version) || version < 1
+      ? 'Enter a positive whole version number.'
+      : version < automatic
+        ? `Choose v${String(automatic).padStart(3, '0')} or higher.`
+        : '';
+  return { automatic, version: error ? undefined : version, error };
+}
+
+/** The shared number is independent of which sequence is mapped first.
+ * Only a local rehearsal may reuse the open project's current number. */
+export function batchDestinations(
+  candidates: ReadonlyMap<string, Destination>,
+  minimum: number,
+  rehearsalVersion?: number,
+) {
+  const version =
+    rehearsalVersion ?? batchVersion(candidates, minimum).automatic;
+  const destinations = new Map<string, Destination>();
+  for (const [id, { context, output }] of candidates) {
+    const boundary = output.path.lastIndexOf('/Production/edits/render/');
+    if (boundary < 1) throw new Error('Invalid editorial output path.');
+    const path = formatEditRenderPath(
+      output.path.slice(0, boundary),
+      context,
+      'mov',
+      String(version),
+    );
+    destinations.set(id, {
+      context,
+      output: {
+        version,
+        path,
+        filename: path.slice(path.lastIndexOf('/') + 1),
+        folder: null,
+      },
+    });
+  }
+  return destinations;
 }
 
 /**
@@ -114,6 +149,7 @@ export async function resolveDestinations(input: {
     let stage = 'Validate sequence mapping';
     try {
       const context = resolveMappingContext(input.production, input.edits, {
+        creativeId: row?.creativeId,
         editId: row?.editId,
         taskId: row?.taskId,
       });
@@ -140,7 +176,7 @@ export async function resolveDestinations(input: {
       const path = canonicalPath(output.path);
       if (paths.has(path))
         throw new Error(
-          'Another selected sequence targets this same file. Choose a different Edit, Task or version.',
+          'Another selected sequence targets this same file. Choose a different Edit or Task.',
         );
       paths.add(path);
       destinations.set(id, { context, output });
@@ -157,6 +193,7 @@ export async function resolveDestinations(input: {
             sequenceId: id,
             sequenceName: input.sequenceName(id),
             projectKey: input.production.id,
+            creativeKey: row?.creativeId,
             editKey: row?.editId,
             taskKey: row?.taskId,
             stage,
@@ -184,7 +221,8 @@ export function buildPlans(input: {
   ids: string[];
   destinations: Map<string, Destination>;
   preset: PickedFile;
-  previewPresetPath: string;
+  masters?: ReadonlyMap<string, PickedFile>;
+
   /** Used when a destination has no granted folder of its own. */
   fallbackFolder: ExportFolder;
   range: ExportRange;
@@ -206,8 +244,7 @@ export function buildPlans(input: {
       },
       sequence: { ...sequence },
       context: destination.context,
-      previewPresetPath: input.previewPresetPath,
-      presetPath: input.preset.nativePath,
+      presetPath: (input.masters?.get(id) ?? input.preset).nativePath,
       outputFolder: folder.nativePath,
       outputPath: destination.output.path,
       outputVersion: destination.output.version,

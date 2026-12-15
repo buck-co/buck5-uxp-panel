@@ -26,7 +26,9 @@ export default function Icon(props: {
     const children = props.icon
       .map(
         ([tag, attributes]) =>
-          `<${tag} ${Object.entries(attributes)
+          `<${tag} fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${Object.entries(
+            attributes,
+          )
             .filter(([, value]) => value != null)
             .map(([name, value]) => `${name}="${escapeAttribute(value)}"`)
             .join(' ')}/>`,
@@ -73,7 +75,7 @@ export function IconButton(props: {
         activate();
       }}
     >
-      <Icon icon={props.icon} />
+      <Icon icon={props.icon} size={16} color="base-content" />
     </div>
   );
 }

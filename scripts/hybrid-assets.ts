@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { addonName } from '../src/connection/native-addon.ts';
 
-export const addonName = 'buck5-environment.uxpaddon';
+export { addonName };
 export async function hybridAssets(root: string) {
   const assets: { fileName: string; source: Buffer }[] = [];
   for (const target of ['mac/arm64', 'mac/x64', 'win/x64']) {
