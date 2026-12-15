@@ -13,11 +13,14 @@ import {
 const data = {
   network_share: 'buck',
   project: 'POST_SANDBOX',
+  editGroup: 'Campaign',
   edit: 'Launch',
   task: 'Online',
   version: '2',
   extension: 'mov',
 };
+const renderRoot =
+  '/buck/work/current/POST_SANDBOX/Production/edits/render/Campaign/Launch/Online/ppro';
 const root =
   '/buck/work/current/POST_SANDBOX/Production/edits/Launch/Online/ppro';
 
@@ -26,14 +29,16 @@ test('Edit fixture expands work, render and paired publish destinations', () => 
     formatLocalTemplate('ppro_edit_workfile', { ...data, extension: 'prproj' }),
   ).toBe(`${root}/work/Launch_Online_v002.prproj`);
   expect(formatLocalTemplate('ppro_edit_render', data)).toBe(
-    `${root}/render/Launch_Online_v002/Launch_Online_v002.mov`,
+    `${renderRoot}/Campaign_Launch_Online_v002/Campaign_Launch_Online_v002.mov`,
   );
   expect(
     formatLocalTemplate('ppro_edit_publish', { ...data, extension: 'otio' }),
   ).toBe(`${root}/publish/Launch_Online_v002/Launch_Online_v002.otio`);
   expect(
     formatLocalTemplate('ppro_edit_render', { ...data, version: '*' }),
-  ).toBe(`${root}/render/Launch_Online_v*/Launch_Online_v*.mov`);
+  ).toBe(
+    `${renderRoot}/Campaign_Launch_Online_v*/Campaign_Launch_Online_v*.mov`,
+  );
   expect(formatLocalTemplate('ppro_edit_render', data, 'win32')).toStartWith(
     '//buck/work/current/',
   );
@@ -74,7 +79,7 @@ test('real generated client uses local Edit formatting and forwards other reques
     body: { templateName: 'ppro_edit_render', data },
   });
   expect(response.data.output).toBe(
-    `${root}/render/Launch_Online_v002/Launch_Online_v002.mov`,
+    `${renderRoot}/Campaign_Launch_Online_v002/Campaign_Launch_Online_v002.mov`,
   );
   expect(calls).toEqual([]);
   await getStatus({ client });

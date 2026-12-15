@@ -1,8 +1,16 @@
 import { projectPath } from '../workfiles/types';
+import {
+  createSequenceMetadata,
+  type MetadataAPI,
+  type MetadataProject,
+  type MetadataSequence,
+  type XMPConstructor,
+} from './metadata';
 import { validateHostPlan } from './model';
 import type { HostExportPlan, PublisherHost, SequenceInfo } from './types';
 
-interface NativeSequence {
+interface NativeSequence extends MetadataSequence {
+  getProjectItem(): Promise<{ getId(): string }>;
   guid: { toString(): string };
   name: string;
   getEndTime(): Promise<{ ticks: string }>;
@@ -11,15 +19,24 @@ interface NativeSequence {
   getTimebase(): Promise<string>;
   getFrameSize(): Promise<{ width: number; height: number }>;
 }
-interface NativeProject {
+interface NativeProject extends MetadataProject {
   guid: { toString(): string };
   name: string;
   path: string;
   getSequences(): Promise<NativeSequence[]>;
   getActiveSequence(): Promise<NativeSequence | null>;
 }
-declare const require: (name: 'premierepro') => {
+declare function require(name: 'uxp'): { xmp: { XMPMeta: XMPConstructor } };
+declare function require(name: 'premierepro'): Omit<
+  MetadataAPI,
+  'Project' | 'Constants'
+> & {
   Project: { getActiveProject(): Promise<NativeProject | null> };
+  ProjectUtils: {
+    getSelection(
+      project: NativeProject,
+    ): Promise<{ getItems(): Promise<{ getId(): string }[]> }>;
+  };
   EncoderManager: {
     getExportFileExtension(
       sequence: NativeSequence,
@@ -35,7 +52,9 @@ declare const require: (name: 'premierepro') => {
       ): Promise<boolean>;
     };
   };
-  Constants: { ExportType: { IMMEDIATELY: unknown } };
+  Constants: MetadataAPI['Constants'] & {
+    ExportType: { IMMEDIATELY: unknown };
+  };
 };
 async function sequenceInfo(s: NativeSequence): Promise<SequenceInfo> {
   const [end, inside, outside, timebase, frame] = await Promise.all([
@@ -71,12 +90,33 @@ export async function boundSequence(plan: HostExportPlan) {
   if (!sequence) throw new Error('Selected sequence is missing.');
   return sequence;
 }
+const sequenceMetadata = createSequenceMetadata(() => ({
+  api: require('premierepro'),
+  XMPMeta: require('uxp').xmp.XMPMeta,
+}));
 export const publisherHost: PublisherHost = {
-  async inspect() {
+  ...sequenceMetadata,
+  async inspect(options) {
     const p = await require('premierepro').Project.getActiveProject();
     if (!p) return null;
-    const sequences = await p.getSequences(),
-      active = await p.getActiveSequence();
+    let sequences = await p.getSequences();
+    const active = await p.getActiveSequence();
+    if (options?.selectedOnly) {
+      const selection =
+        await require('premierepro').ProjectUtils.getSelection(p);
+      const selected = new Set(
+        (await selection.getItems()).map((item) => item.getId()),
+      );
+      const matches = await Promise.all(
+        sequences.map(async (sequence) => ({
+          sequence,
+          selected: selected.has((await sequence.getProjectItem()).getId()),
+        })),
+      );
+      sequences = matches
+        .filter((item) => item.selected)
+        .map((item) => item.sequence);
+    }
     const result = {
       id: p.guid.toString(),
       name: p.name,

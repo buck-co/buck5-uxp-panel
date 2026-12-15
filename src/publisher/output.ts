@@ -1,13 +1,12 @@
-import type { Client } from '@buck5/uxp-client';
 import { canonicalPath } from '../paths';
-import { contextApi } from './context';
+import { formatEditRenderPath } from './paths';
 import type { EditContext, ExportFolder, PublisherFiles } from './types';
 
 export interface RenderOutput {
-  /** Canonical path returned by BUCK5. */
+  /** Canonical render path resolved locally from the mounted project root. */
   path: string;
   /** Native folder entry used to hand the destination to Premiere. */
-  folder: ExportFolder;
+  folder: ExportFolder | null;
   filename: string;
   version: number;
 }
@@ -45,14 +44,8 @@ function versionFromEntry(name: string, wildcard: string) {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-/**
- * Resolve the next available render path. BUCK5 formats a wildcard version;
- * UXP then inspects the stable parent folder and asks BUCK5 to format the
- * first unused numeric version. This keeps version selection server-template
- * aware while avoiding assumptions about padding or directory layout.
- */
+/** Resolve the local render layout, checking disk and Aquarium versions. */
 export async function resolveRenderOutput(
-  client: Client,
   files: PublisherFiles,
   context: EditContext,
   extension: string,
@@ -60,9 +53,9 @@ export async function resolveRenderOutput(
   publishedVersions: number[] = [],
   materialize = true,
 ): Promise<RenderOutput> {
-  const wildcard = canonicalPath(
-    await contextApi.formatRenderPath(client, context, extension, '*'),
-  );
+  const projectRoot = (await files.projectFolder(context.project.name))
+    .nativePath;
+  const wildcard = formatEditRenderPath(projectRoot, context, extension, '*');
   const wildcardParts = segments(wildcard);
   const wildcardIndex = wildcardParts.findIndex((part) => part.includes('*'));
   let version = 1;
@@ -70,9 +63,9 @@ export async function resolveRenderOutput(
     wildcardIndex >= 0
       ? wildcardParts.slice(0, wildcardIndex).join('/') || '/'
       : wildcardParts.slice(0, -1).join('/') || '/';
-  const folder = await files.resolveFolder(stableParent);
+  const folder = await files.findFolder(stableParent);
   const wildcardPart = wildcardIndex >= 0 ? wildcardParts[wildcardIndex] : '';
-  const used = (await folder.getEntries())
+  const used = (folder ? await folder.getEntries() : [])
     .map((entry) =>
       wildcardPart ? versionFromEntry(entry.name, wildcardPart) : null,
     )
@@ -88,18 +81,17 @@ export async function resolveRenderOutput(
       );
     version = requestedVersion;
   }
-  const path = canonicalPath(
-    await contextApi.formatRenderPath(
-      client,
-      context,
-      extension,
-      String(version),
-    ),
+  const path = formatEditRenderPath(
+    projectRoot,
+    context,
+    extension,
+    String(version),
   );
-  if (path.includes('*'))
-    throw new Error(
-      'BUCK5 did not resolve the render version in the output path.',
-    );
+  console.info('[BUCK5 Publisher] Local render destination', {
+    projectRoot,
+    path,
+    version,
+  });
   return {
     path,
     folder: materialize ? await files.resolveFolder(parent(path)) : folder,

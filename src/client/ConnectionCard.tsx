@@ -1,5 +1,7 @@
 import { settings } from '@settings';
-import { createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { Check, Minus } from 'lucide';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import pkg from '../../package.json';
 import {
   type ConnectionState,
   DesktopConnection,
@@ -9,10 +11,29 @@ import type {
   LaunchContext,
   StartupSettings,
 } from '../connection/launch-context';
+import { reviewEncoder } from '../publisher/review';
+import Icon from './Icon';
+import PanelAction from './PanelAction';
 import Publisher from './Publisher';
-import Workfiles from './Workfiles';
 
 export default function ConnectionCard() {
+  const [advanced, setAdvanced] = createSignal(false);
+  const [encoderStatus, setEncoderStatus] = createSignal('');
+  async function toggleDiagnostics() {
+    const visible = setAdvanced(!advanced());
+    if (!visible || import.meta.env.MODE === 'browser') return;
+    setEncoderStatus('Checking MP4 encoder…');
+    try {
+      // Same preflight as production, without starting a review job.
+      await reviewEncoder();
+      if (!disposed) setEncoderStatus('BUCK FFmpeg 8.1.2 · Tools available');
+    } catch (cause) {
+      if (!disposed)
+        setEncoderStatus(
+          cause instanceof Error ? cause.message : String(cause),
+        );
+    }
+  }
   const [apiUrl, setApiUrl] = createSignal('');
   const [bridgeUrl, setBridgeUrl] = createSignal('');
   const [launchContext, setLaunchContext] = createSignal<LaunchContext | null>(
@@ -41,22 +62,33 @@ export default function ConnectionCard() {
     revision++;
     connection.disconnect();
   });
+  async function autoConnect() {
+    const current = ++revision;
+    setSaving(true);
+    setError('');
+    try {
+      const value = await settings.startup();
+      if (disposed || current !== revision) return;
+      setLaunchContext(value.context);
+      setSource(value.source);
+      setStartupWarning(value.warning ?? '');
+      if (!value.endpoints) {
+        setError(
+          'Launch Premiere from BUCK5 Desktop to connect automatically. If Premiere was already open, quit it and launch it again from BUCK5.',
+        );
+        return;
+      }
+      setApiUrl(value.endpoints.apiUrl);
+      setBridgeUrl(value.endpoints.bridgeUrl);
+      await connection.connect(value.endpoints);
+    } catch (cause) {
+      showError(cause);
+    } finally {
+      if (!disposed && current === revision) setSaving(false);
+    }
+  }
   onMount(() => {
-    const current = revision;
-    void settings
-      .startup()
-      .then((value) => {
-        if (disposed || current !== revision) return;
-        setLaunchContext(value.context);
-        setSource(value.source);
-        setStartupWarning(value.warning ?? '');
-        if (value.endpoints) {
-          setApiUrl(value.endpoints.apiUrl);
-          setBridgeUrl(value.endpoints.bridgeUrl);
-          void connection.connect(value.endpoints).catch(showError);
-        }
-      })
-      .catch(showError);
+    void autoConnect();
   });
   function showError(cause: unknown) {
     if (!disposed)
@@ -109,121 +141,204 @@ export default function ConnectionCard() {
   }
   const busy = () =>
     saving() || state().phase === 'connecting' || state().phase === 'retrying';
+  const phase = () => state().phase;
+  const userName = () => {
+    const user = state().profile?.user;
+    return user ? (user.data.name ?? user._key) : '';
+  };
   return (
-    <div class="tool-card connection-card">
-      <div class="card-heading">BUCK5 Desktop</div>
-      <Show when={source() === 'environment'}>
-        <p class="connection-message">
-          Connection from Premiere’s BUCK5 launch.
+    <>
+      <div class="panel-header">
+        <h1>BUCK5</h1>
+        <p class="dock-project">
+          {launchContext()?.projectName ?? 'Premiere Pro'}
         </p>
-      </Show>
-      <Show when={launchContext()}>
-        {(context) => (
-          <p class="connection-message">
-            Launch production: {context().projectName ?? 'Unspecified'}
-            {context().projectId ? ` (${context().projectId})` : ''}
-            {' · Software: '}
-            {context().softwareId ?? 'Unspecified'}
-          </p>
-        )}
-      </Show>
-      <Show when={startupWarning()}>
-        <p class="error" role="alert">
-          {startupWarning()}
-        </p>
-      </Show>
-      <label class="field-row">
-        <span class="field-label">API</span>
-        <input
-          class="field-value"
-          aria-label="BUCK5 API address"
-          value={apiUrl()}
-          placeholder="http://localhost:port"
-          onInput={(event) => {
-            revision++;
-            setApiUrl(event.currentTarget.value);
-          }}
-        />
-      </label>
-      <label class="field-row">
-        <span class="field-label">Bridge</span>
-        <input
-          class="field-value"
-          aria-label="BUCK5 bridge address"
-          value={bridgeUrl()}
-          placeholder="ws://localhost:port"
-          onInput={(event) => {
-            revision++;
-            setBridgeUrl(event.currentTarget.value);
-          }}
-        />
-      </label>
-      <p class="connection-message" role="status">
-        {state().message}
-      </p>
-      <div class="connection-checks">
-        <span class={state().api ? 'check-ok' : ''}>
-          API {state().api ? '✓' : '—'}
-        </span>
-        <span class={state().bridge ? 'check-ok' : ''}>
-          Bridge {state().bridge ? '✓' : '—'}
-        </span>
-        <span class={state().launcher ? 'check-ok' : ''}>
-          Tools {state().launcher ? '✓' : '—'}
-        </span>
-      </div>
-      <Show when={state().profile}>
-        {(profile) => (
-          <p class="connection-message">
-            Signed in: {profile().user.data.name ?? profile().user._key}
-          </p>
-        )}
-      </Show>
-      <Show when={error()}>
-        <p class="error" role="alert">
-          {error()}
-        </p>
-      </Show>
-      <Show when={checkResult()}>
-        <p class="connection-message check-ok">{checkResult()}</p>
-      </Show>
-      <div class="action-row connection-actions">
-        <button
-          type="button"
-          disabled={busy()}
-          onClick={() => void importConnection()}
+        <PanelAction
+          class="connection-link"
+          label="Advanced / Diagnostics"
+          pressed={advanced()}
+          onClick={() => void toggleDiagnostics()}
         >
-          Import connection
-        </button>
-        <Show when={state().phase !== 'disconnected'}>
-          <button
-            type="button"
-            onClick={() => {
-              revision++;
-              connection.disconnect();
-              setCheckResult('');
-            }}
-          >
-            Disconnect
-          </button>
-        </Show>
-        <button type="button" disabled={busy()} onClick={() => void connect()}>
-          {busy() ? 'Connecting…' : 'Connect'}
-        </button>
+          <span class={`status-dot status-${phase()}`} />
+          {advanced()
+            ? 'Close diagnostics'
+            : phase() === 'connected'
+              ? 'Connected'
+              : 'Advanced / Diagnostics'}
+        </PanelAction>
       </div>
-      <Show when={state().phase === 'connected'}>
-        <Workfiles connection={connection} launchContext={launchContext()} />
-        <Publisher connection={connection} launchContext={launchContext()} />
-        <div class="action-row">
-          <button
-            type="button"
-            disabled={checking()}
-            onClick={() => void check()}
-          >
-            {checking() ? 'Checking bridge…' : 'Verify tool room'}
-          </button>
+      <div
+        class={
+          phase() === 'connected' && !advanced()
+            ? 'panel-body dock-body'
+            : 'panel-body connect-screen'
+        }
+      >
+        <Show when={phase() !== 'connected'}>
+          <h2 class="connect-title">Connect to BUCK5</h2>
+          <p class="connect-intro">
+            Launch Premiere from the BUCK5 Desktop app to connect automatically.
+            If Premiere is already open, quit it and launch it again from BUCK5
+            Desktop.
+          </p>
+        </Show>
+        <Show when={advanced()}>
+          <Show when={encoderStatus()}>
+            <p class="connection-message">{encoderStatus()}</p>
+          </Show>
+          <Show when={source() === 'environment'}>
+            <p class="connection-message">
+              Connection from Premiere’s BUCK5 launch.
+            </p>
+          </Show>
+          <Show when={launchContext()}>
+            {(context) => (
+              <p class="connection-message">
+                Launch production: {context().projectName ?? 'Unspecified'}
+                {context().projectId ? ` (${context().projectId})` : ''}
+                {' · Software: '}
+                {context().softwareId ?? 'Unspecified'}
+              </p>
+            )}
+          </Show>
+        </Show>
+        <Show when={startupWarning()}>
+          <p class="error" role="alert">
+            {startupWarning()}
+          </p>
+        </Show>
+        <Show when={advanced()}>
+          <label class="field-row">
+            <span class="field-label">API</span>
+            <input
+              class="field-value"
+              aria-label="BUCK5 API address"
+              value={apiUrl()}
+              placeholder="http://localhost:port"
+              onInput={(event) => {
+                revision++;
+                setApiUrl(event.currentTarget.value);
+              }}
+            />
+          </label>
+          <label class="field-row">
+            <span class="field-label">Bridge</span>
+            <input
+              class="field-value"
+              aria-label="BUCK5 bridge address"
+              value={bridgeUrl()}
+              placeholder="ws://localhost:port"
+              onInput={(event) => {
+                revision++;
+                setBridgeUrl(event.currentTarget.value);
+              }}
+            />
+          </label>
+          <p class="connection-message">{state().message}</p>
+          <div class="connection-checks">
+            <For
+              each={
+                [
+                  ['API', state().api],
+                  ['Bridge', state().bridge],
+                  ['Tools', state().launcher],
+                ] as const
+              }
+            >
+              {([label, ok]) => (
+                <span
+                  class={ok ? 'check-ok' : ''}
+                  title={`${label} ${ok ? 'ready' : 'not ready'}`}
+                >
+                  {label}
+                  <Show when={ok} fallback={<Icon icon={Minus} size={12} />}>
+                    <Icon icon={Check} size={12} color="success" />
+                  </Show>
+                </span>
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show when={error()}>
+          <p class="error" role="alert">
+            {error()}
+          </p>
+        </Show>
+        <Show when={checkResult()}>
+          <p class="connection-message check-ok">{checkResult()}</p>
+        </Show>
+        <Show when={phase() !== 'connected' && !advanced()}>
+          <div class="connect-actions">
+            <button
+              type="button"
+              class="button-primary"
+              disabled={busy()}
+              onClick={() => void autoConnect()}
+            >
+              {busy() ? 'Connecting…' : 'Connect'}
+            </button>
+            <p class="connect-hint">
+              Launch Premiere from BUCK5 Desktop. The panel uses the connection
+              supplied by Desktop automatically.
+            </p>
+          </div>
+        </Show>
+        <Show when={advanced()}>
+          <div class="action-row connection-actions">
+            <button
+              type="button"
+              disabled={busy()}
+              onClick={() => void importConnection()}
+            >
+              Import connection
+            </button>
+            <Show when={phase() !== 'disconnected'}>
+              <button
+                type="button"
+                onClick={() => {
+                  revision++;
+                  connection.disconnect();
+                  setCheckResult('');
+                }}
+              >
+                Disconnect
+              </button>
+            </Show>
+            <button
+              type="button"
+              disabled={busy()}
+              onClick={() => void connect()}
+            >
+              {busy() ? 'Connecting…' : 'Connect'}
+            </button>
+          </div>
+        </Show>
+        <Show when={phase() === 'connected'}>
+          <Publisher connection={connection} launchContext={launchContext()} />
+          <Show when={advanced()}>
+            <div class="action-row">
+              <button
+                type="button"
+                disabled={checking()}
+                onClick={() => void check()}
+              >
+                {checking() ? 'Checking bridge…' : 'Verify tool room'}
+              </button>
+            </div>
+          </Show>
+        </Show>
+      </div>
+      <Show when={advanced() || phase() !== 'connected'}>
+        <div class="status-bar" role="status">
+          <span class={`status-dot status-${phase()}`} />
+          <span class="status-text">
+            {phase() === 'connected' && userName()
+              ? `Connected as ${userName()}`
+              : state().message}
+          </span>
+          <span class="version">v{pkg.version}</span>
         </div>
       </Show>
-    </div>
+    </>
   );
 }

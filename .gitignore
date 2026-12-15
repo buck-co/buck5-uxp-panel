@@ -1,14 +1,8 @@
 node_modules/
 dist/
-dist-browser/
-release/
 .DS_Store
 
 connection.local.json
 .local/
 native/build/
 native/sdk/
-dist-hybrid/
-dist-local/
-dist-hybrid-local/
-dist-browser-local/

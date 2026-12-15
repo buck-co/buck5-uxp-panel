@@ -6,7 +6,6 @@ export function rehearsalBlockers(state: {
   multiple: boolean;
   destination: boolean;
   mediaRoot: boolean;
-  fullRange: boolean;
 }): string[] {
   const reasons: string[] = [];
   if (state.busy) reasons.push('Wait for the current operation to finish.');
@@ -15,6 +14,5 @@ export function rehearsalBlockers(state: {
   if (!state.multiple && !state.destination)
     reasons.push('Resolve an output path or choose a test folder.');
   if (!state.mediaRoot) reasons.push('Choose the project media root.');
-  if (!state.fullRange) reasons.push('Set Range to Full sequence.');
   return reasons;
 }

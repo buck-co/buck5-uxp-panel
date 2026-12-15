@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BUCK5 · Adobe panel design</title>
+<style>
+*{box-sizing:border-box}body{background:#111315;color:#ebeef0;font:14px Arial,sans-serif;margin:0}main{max-width:1520px;margin:auto;padding:26px 24px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:19px;margin:0;font-weight:600}small{display:block;color:#acb2ba;font-size:12px;margin-top:7px}button,a{background:#292d31;border:1px solid #42464a;color:white;padding:9px 12px;border-radius:5px;text-decoration:none;cursor:pointer;font:13px Arial,sans-serif}
+#stage{margin:24px 0;background:radial-gradient(#35383c 1px,transparent 1px) 0 0/18px 18px,#191b1e;display:flex;align-items:center;justify-content:center;padding:24px 0;border:1px solid #34383c;border-radius:8px;min-height:450px}
+svg{display:block;max-width:100%;height:auto}svg [data-do]{cursor:pointer}svg [data-do]:hover rect:first-child{stroke:#84b9ff}svg [data-do]:focus-visible{outline:2px solid #83b6ff}
+#note{color:#c1c7ce;font-size:13px;line-height:1.5;max-width:740px;margin:auto;text-align:center}
+@media(max-width:500px){main{padding:14px 6px}#stage{padding:6px 0}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>BUCK5 / Premiere Pro</h1><small>Panel design · 01 &nbsp; / &nbsp; Fixture data · No live operations</small></div>
+<nav><button type="button" id="reset">Reset</button><button type="button" id="view">All four tabs</button><a href="buck5-panel.svg" download>Figma SVG ↓</a></nav></header>
+<div id="stage"></div>
+<p id="note" role="status">Try the tabs, change the batch master or expand a sequence to override it. Blue actions preview the Desktop handoff.</p>
+</main>
+<script>
+const tabs=['Open','Save','Load','Publish'];
+const white='#f2f3f5',text='#d0d2d5',muted='#abafb4',blue='#85baff',accent='#226cc8',green='#6bddaa',border='#414346',surface='#232426',input='#17181a',line='#383a3d';
+const fresh=()=>({tab:3,all:false,batch:0,override:[null,2],expanded:1,range:0,live:0,queue:false,open:0,save:0,load:0,task:0,version:[8,4],dest:false});
+let state=fresh();
+const names=['Hero 30','Social 15'], masters=['422 HQ','4444','4444 + α'];
+const rect=(x,y,w,h,fill,r=0,stroke='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}"/>`;
+const t=(x,y,label,c=text,size=12,bold=false,anchor='start')=>`<text x="${x}" y="${y}" fill="${c}" font-family="Arial" font-size="${size}" font-weight="${bold?700:400}" text-anchor="${anchor}">${label}</text>`;
+const path=(d,c=muted,w=1.4)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const dot=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const group=(id,content)=>`<g id="${id}">${content}</g>`;
+const click=(id,label,content)=>`<g data-do="${id}" role="button" tabindex="0" aria-label="${label}">${content}</g>`;
+const hr=y=>rect(0,y,336,1,line);
+const section=(y,label)=>t(14,y,label,muted,10,true);
+const link=(x,y,label,id)=>click(id,label,rect(x-4,y-14,Math.max(36,label.length*6+7),20,'transparent',2)+t(x,y,label,blue,11,true));
+const field=(y,label,value,id)=>t(15,y+17,label,muted)+click(id,label,rect(104,y,218,26,input,4,border)+t(114,y+17,value,white)+path(`M304 ${y+11}l4 4 4-4`));
+const seg=(x,y,w,labels,selected,key)=>rect(x,y,w,28,input,5,border)+labels.map((s,i)=>{const u=w/labels.length;return click(key+'-'+i,s,rect(x+i*u+2,y+2,u-4,24,i===selected?'#374e69':'transparent',3)+t(x+(i+.5)*u,y+18,s,i===selected?white:muted,11,true,'middle'))}).join('');
+const switcher=(x,y,on,id,disabled=false)=>{const v=rect(x,y,30,16,on?accent:disabled?'#313338':'#56585c',8)+dot(x+(on?22:8),y+8,6,disabled?'#767a80':white);return disabled?v:click(id,'Toggle '+id,v)};
+const checked=(x,y,on,id,label)=>click(id,label,rect(x,y,15,15,on?accent:input,3,border)+(on?path(`M${x+3} ${y+8}l3 3 6-7`,white):'')+t(x+23,y+12,label));
+const icon=(x,y,kind,c=muted)=>`<g transform="translate(${x} ${y})">${path(({file:'M3 1h8l5 5v12H3zM11 1v6h5M6 11h7M6 14h5',film:'M1 2h17v14H1zM5 2v14M14 2v14M1 7h4M1 11h4M14 7h4M14 11h4',folder:'M1 4h7l2 2h8v10H1zM2 9h15',check:'M2 9l5 5 10-11',arrow:'M3 15L15 3M5 3h10v10',refresh:'M16 7A7 7 0 1 0 15 14M16 2v5h-5'})[kind],c)}</g>`;
+function shell(tab){
+ let h=rect(0,0,336,684,surface,6,border)+t(14,25,'BUCK5',white,16,true)+rect(84,12,1,15,border)+t(96,24,'Orbit',text,12,true)+dot(244,20,3.5,green)+t(254,24,'Connected',muted,11);
+ h+=rect(0,38,336,38,'#1b1c1e')+tabs.map((label,i)=>click('tab-'+i,label,rect(i*84,38,84,38,'transparent')+t(i*84+42,62,label,tab===i?white:muted,12,tab===i,'middle')+(i===tab?rect(i*84+8,74,68,2,'#5ea2ff'):''))).join('');
+ return group('Navigation',h+icon(14,86,'file')+t(40,100,'Orbit_Edit_v012.prproj',text,12,true)+t(320,100,'Premiere Pro',muted,11,false,'end')+hr(114));
+}
+function action(label,hint){
+ return group('Desktop handoff',hr(604)+t(168,624,hint,muted,11,false,'middle')+click('handoff',label,rect(14,634,308,36,accent,5)+t(159,657,label,white,13,true,'middle')+icon(292,643,'arrow',white)));
+}
+function sequence(i,y,s){
+ const exp=s.expanded===i,v=s.override[i]??s.batch,over=s.override[i]!==null;
+ let h=rect(14,y,308,exp?166:43,'#2b2d30',5,exp?'#53647a':border)+click('row-'+i,names[i],rect(14,y,308,42,'transparent')+path(exp?`M24 ${y+17}l4 4 4-4`:`M26 ${y+15}l4 4-4 4`)+t(41,y+17,names[i],white,12,true)+t(41,y+33,i?'1080 × 1920 · 15 s':'3840 × 2160 · 30 s',muted,10)+t(244,y+23,masters[v],over?blue:text,11,over,'end')+t(308,y+23,'v00'+s.version[i],text,11,true,'end'));
+ if(exp){
+ h+=rect(22,y+41,292,1,border)+t(25,y+59,'Creative',muted,10)+t(126,y+59,'Edit',muted,10)+t(243,y+59,'Task',muted,10);
+ for(const [x,w,n] of [[24,94,'Launch'],[124,111,i?'Social_15':'Hero_30'],[241,71,'Edit']])h+=click('mapping',n,rect(x,y+65,w,24,input,3,border)+t(x+7,y+81,n,white,11)+path(`M${x+w-15} ${y+75}l3 3 3-3`));
+ h+=t(25,y+112,'Master',muted,11)+seg(73,y+94,125,['422 HQ','4444'],v?1:0,'rowmaster')+t(227,y+112,'Alpha',v?text:muted,11)+switcher(278,y+100,v===2,'rowalpha',!v);
+ h+=link(25,y+146,over?'Use batch':'Inherited','inherit')+link(115,y+146,'Auto · v00'+s.version[i],'version')+link(235,y+146,'Destination','path');
+ }
+ return group('Sequence-'+(i+1),h);
+}
+function publish(s){
+ let h=t(14,139,'Sequences',white,14,true)+t(101,139,'2',muted,12)+click('refresh','Refresh',icon(245,125,'refresh',blue)+t(268,139,'Refresh',blue,11,true));
+ let y=151;for(let i=0;i<2;i++){h+=sequence(i,y,s);y+=s.expanded===i?173:50}
+ h+=section(394,'BATCH DEFAULTS')+t(321,394,s.override.filter(v=>v!==null).length+' custom',muted,11,false,'end');
+ h+=t(14,424,'Master')+seg(76,405,148,['422 HQ','4444'],s.batch?1:0,'batch')+t(245,424,'Alpha',s.batch?text:muted,11)+switcher(292,411,s.batch===2,'alpha',!s.batch);
+ h+=t(14,460,'Range')+seg(76,441,246,['Full sequence','In / Out'],s.range,'range');
+ h+=t(14,492,'Review',muted)+t(77,492,'H.264 · 8 Mbps · FFmpeg',text,11)+t(320,492,'Source size',muted,10,false,'end');
+ h+=t(14,515,'Timeline',muted)+t(77,515,'OTIO · Full sequence',text,11)+checked(14,531,s.queue,'queue','Start entire Media Encoder queue');
+ h+=seg(14,562,308,['Rehearsal','Publish to Aquarium'],s.live,'mode')+action('Review in Desktop',s.live?'2 sequences · 6 files · 2 review versions':'Saves the project and writes local files only');
+ return group('Publish',h);
+}
+function list(y,items,sel,key,kind){
+ return items.map(([a,b,v],i)=>{const n=y+i*59,on=sel===i;return click(key+'-'+i,a,rect(14,n,308,54,on?'#263c55':'#2b2c2e',4,on?'#528bd1':border)+icon(24,n+17,kind,on?blue:muted)+t(54,n+22,a,white,12,true)+t(54,n+39,b,muted,11)+t(308,n+31,v,on?blue:muted,11,true,'end'))}).join('');
+}
+function other(tab,s){
+ if(tab===0)return group('Open',section(141,'WORKFILES')+link(277,141,'Refresh','refresh')+field(158,'Task','Edit','mapping')+field(192,'Application','Premiere Pro','mapping')+section(255,'PROJECT VERSIONS')+list(268,[['Orbit_Edit_v012.prproj','Current project','v012'],['Orbit_Edit_v011.prproj','Yesterday · 17:40','v011'],['Orbit_Edit_v010.prproj','Yesterday · 11:15','v010'],['Orbit_Edit_v009.prproj','Monday · 16:02','v009']],s.open,'open','file')+icon(15,530,'folder')+t(43,544,'Production / edits / work / Edit / ppro',text,11)+link(43,566,'Show work folder','path')+action('Open in Desktop','Check unsaved changes before switching workfiles'));
+ if(tab===1)return group('Save',section(141,'WORKFILE')+seg(14,158,308,['Next version','New project'],s.save,'save')+field(209,'Task','Edit','mapping')+field(245,'Version','Auto · v013','version')+section(313,'DESTINATION')+rect(14,326,308,107,'#1c1d1f',5,border)+icon(25,337,'folder',blue)+t(50,352,'Production / edits / work / Edit / ppro',text,11)+rect(24,365,286,1,border)+icon(25,378,'file')+t(50,393,'Orbit_Edit_v013.prproj',white,13,true)+t(50,413,'Shared across all edits in this task',muted,11)+t(15,475,'Workfile and render versions advance separately.',muted,12)+t(15,496,'Your existing project stays on disk.',muted,12)+action(s.save?'New project in Desktop':'Save As in Desktop','Confirm the path in BUCK5 Save Dialog'));
+ return group('Load',section(141,'PUBLISHED MEDIA')+link(277,141,'Refresh','refresh')+field(158,'Creative','Launch','mapping')+field(192,'Task','Edit','mapping')+section(255,'AVAILABLE FILES')+list(268,[['Hero 30 · Master','ProRes 422 HQ · 3840 × 2160','v008'],['Hero 30 · Review','H.264 · 3840 × 2160','v008'],['Social 15 · Master','ProRes 4444 + Alpha · 1080 × 1920','v004'],['Social 15 · Review','H.264 · 1080 × 1920','v004']],s.load,'load','film')+field(533,'Target bin','Editorial / Imports','mapping')+action('Load in Desktop','Import the selected publish into the target bin'));
+}
+function panel(i,s){return group(tabs[i]+'-panel',shell(i)+(i===3?publish(s):other(i,s)))}
+function draw(s,all=false){
+ const content=all?rect(0,0,1472,780,'#131416')+tabs.map((n,i)=>`<g transform="translate(${32+358*i} 64)">${t(0,-22,'0'+(i+1)+'    /    '+n,white,16,true)}${panel(i,s)}</g>`).join(''):panel(s.tab,s);
+ const [w,h]=all?[1472,780]:[336,684];
+ return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${content}</svg>`;
+}
+function render(){document.getElementById('stage').innerHTML=draw(state,state.all);document.getElementById('view').textContent=state.all?'Single panel':'All four tabs'}
+function handle(id){
+ const [key,num]=id.split('-'),i=Number(num),s=state,row=s.expanded;
+ let note='Design preview · No project or media files are changed.';
+ if(key==='tab'){s.tab=i;s.all=false}
+ if(key==='row')s.expanded=i===row?-1:i;
+ if(key==='batch')s.batch=i===1&&s.batch===2?2:i;
+ if(key==='alpha'&&s.batch)s.batch=3-s.batch;
+ if(key==='rowmaster'&&row>=0)s.override[row]=i===1&&(s.override[row]??s.batch)===2?2:i;
+ if(key==='rowalpha'&&row>=0)s.override[row]=3-(s.override[row]??s.batch);
+ if(key==='inherit'&&row>=0)s.override[row]=null;
+ if(['range','open','save','load'].includes(key))s[key]=i;
+ if(key==='queue'){s.queue=!s.queue;if(s.queue)note='Starting the entire queue also starts unrelated jobs in Media Encoder.'}
+ if(key==='mode')s.live=i;
+ if(key==='handoff')note='Desktop handoff preview · '+['OpenDialog','SaveDialog','LoaderDialog','Publisher'][s.tab]+' · No live operation.';
+ if(key==='path')note=s.tab===3?'Production/edits/render/Launch/'+(row?'Social_15':'Hero_30')+'/Edit/ppro/Launch_'+(row?'Social_15':'Hero_30')+'_Edit_v00'+s.version[row]+'/':'Production/edits/work/Edit/ppro/';
+ if(key==='mapping')note='Example data only · Final project choices come from BUCK5.';
+ if(key==='version')note='Auto proposes the next available number. An explicit version must be unoccupied.';
+ if(key==='refresh')note='Refresh would read the current project selection and restore stored assignments.';
+ document.getElementById('note').textContent=note;render();
+}
+document.getElementById('stage').addEventListener('click',e=>{const a=e.target.closest('[data-do]');if(a){const p=a.closest('[id$="-panel"]');if(p)state.tab=tabs.indexOf(p.id.split('-')[0]);handle(a.dataset.do)}});
+document.getElementById('stage').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+document.getElementById('reset').onclick=()=>{state=fresh();handle('reset')};
+document.getElementById('view').onclick=()=>{state.all=!state.all;render()};
+render();
+</script>
+</body>
+</html>

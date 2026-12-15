@@ -1,4 +1,4 @@
-import type { RehearsalHost } from './rehearsal';
+import type { PublishHost } from './publisher';
 import type { PublisherFiles, PublisherHost } from './types';
 
 const unavailable = async (): Promise<never> => {
@@ -7,6 +7,8 @@ const unavailable = async (): Promise<never> => {
   );
 };
 export const publisherHost: PublisherHost = {
+  readAssignment: unavailable,
+  saveAssignments: unavailable,
   inspect: async () => null,
   extension: unavailable,
   export: unavailable,
@@ -16,10 +18,11 @@ export const publisherFiles: PublisherFiles = {
   pickPreset: unavailable,
   listPresets: unavailable,
   pickFolder: unavailable,
+  findFolder: unavailable,
   resolveFolder: unavailable,
 };
 
-export const rehearsalHost: RehearsalHost = {
+export const rehearsalHost: PublishHost = {
   ...publisherHost,
   capabilities: unavailable,
   dependencies: unavailable,
@@ -27,3 +30,5 @@ export const rehearsalHost: RehearsalHost = {
   otio: unavailable,
   queue: unavailable,
 };
+
+export const reviewEncoder = unavailable;

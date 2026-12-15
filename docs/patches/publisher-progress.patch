@@ -1,0 +1,110 @@
+--- a/packages/buck5-tools-publisher/src/components/PublisherExecutor.tsx
++++ b/packages/buck5-tools-publisher/src/components/PublisherExecutor.tsx
+@@ -27,6 +27,7 @@
+   For,
+   type JSX,
+   on,
++  onCleanup,
+   onMount,
+   Show,
+ } from 'solid-js';
+@@ -153,7 +154,14 @@
+   );
+ };
+ 
++interface PublishProgress {
++  item: string;
++  message: string;
++  percent?: number;
++}
++
+ const ExecuteItem: Component<{
++  progress: Accessor<PublishProgress | null>;
+   item: PublisherItem;
+   phase: Phase;
+   activeItem: Accessor<string>;
+@@ -205,7 +213,21 @@
+         </Show>
+         <Show when={state() === 'running'}>
+           <div class="ml-auto">
+-            <Spinner size="xs" />
++            <Show when={props.progress()} fallback={<Spinner size="xs" />}>
++              {(update) => (
++                <div class="flex min-w-44 flex-col gap-1" role="status">
++                  <span class="text-sm">{update().message}</span>
++                  <Show when={update().percent !== undefined}>
++                    <progress
++                      class="progress progress-primary"
++                      aria-label="FFmpeg encoding"
++                      max={100}
++                      value={update().percent}
++                    />
++                  </Show>
++                </div>
++              )}
++            </Show>
+           </div>
+         </Show>
+       </div>
+@@ -270,8 +292,25 @@
+     return phase !== 'cleanup' ? _items : _items.reverse();
+   };
+ 
++  const [progress, setProgress] = createSignal<PublishProgress | null>(null);
++  let unlisten: (() => void) | undefined;
++  onCleanup(() => unlisten?.());
++
+   const runPublisher = () =>
+     withBridge(async (bridge) => {
++      unlisten?.();
++      bridge.on<PublishProgress>('publish_progress', (_, event) => {
++        const update = event?.payload;
++        if (!update || typeof update.message !== 'string') return;
++        if (activeItem() !== `${activePhase()}--${update.item}`) return;
++        setProgress(update);
++      });
++      const listener = bridge.callbacks.publish_progress;
++      unlisten = () => {
++        if (bridge.callbacks.publish_progress === listener)
++          delete bridge.callbacks.publish_progress;
++      };
++
+       // Start execution process
+       // - Loop through all phases
+       // - Loop through all items in the phase
+@@ -330,7 +369,9 @@
+               {
+                 item: item.id,
+                 phase: phase,
+-                context: publishContext,
++                context: item.id.startsWith('premiere-export:') && item.id.endsWith(':mp4')
++                  ? { ...publishContext, acceptsPublishProgress: true }
++                  : publishContext,
+               },
+               false,
+             )
+@@ -341,6 +382,7 @@
+               return payload.result;
+             });
+ 
++          setProgress(null);
+           if (result.status === 'failed') {
+             // Set phase state
+             setPhaseState((ps) => ({ ...ps, [phase]: 'failed' }));
+@@ -399,6 +441,7 @@
+                           phase={phase}
+                           activeItem={activeItem}
+                           itemState={itemState}
++                          progress={progress}
+                         />
+                       )}
+                     </For>
+@@ -413,7 +456,7 @@
+         <div class="ml-2 flex h-10 items-center gap-2 text-base-content/70">
+           <MessageSquare class="h-5 w-5" />
+           <span class="font-bold">{activePhase() ?? 'Last Message'}:</span>
+-          <span class="italic">{status()}</span>
++          <span class="italic">{progress()?.message ?? status()}</span>
+           <div class="grow" />
+           <Show when={failed()}>
+             <Button

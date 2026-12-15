@@ -3,14 +3,10 @@
     "includes": [
       "**",
       "!dist",
-      "!dist-browser",
-      "!dist-hybrid",
       "!native/build",
       "!native/sdk",
-      "!release",
       "!bun.lock",
       "!.local",
-      "!vendor",
       "!packages/buck5-uxp-client/src/generated",
       "!packages/buck5-uxp-client/schema"
     ]

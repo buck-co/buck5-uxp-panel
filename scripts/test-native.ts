@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { addonName } from '../src/connection/native-addon';
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
@@ -71,11 +72,7 @@ if (sdk) {
   );
   if (await compiler.exited)
     throw new Error('SDK ABI test compilation failed.');
-  const binary = resolve(
-    'native/build/mac',
-    process.arch,
-    'buck5-environment.uxpaddon',
-  );
+  const binary = resolve('native/build/mac', process.arch, addonName);
   for (const [scenario, env] of [
     ['full', full],
     ['empty', { BUCK_PROJECT: '', UNRELATED_SECRET: 'must-not-be-returned' }],

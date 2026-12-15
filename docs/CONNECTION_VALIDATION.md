@@ -21,9 +21,9 @@ The local fixture is identified by a per-run marker before any synthetic API ope
 
 ## Repeat native verification
 
-1. Run `bun run build`, then `bun run build:diagnostics`. Load/reload the plugin in UDT and open its debugger.
+1. Run `bun run build`, then `bun run diag:connection`. Load/reload the plugin in UDT and open its debugger.
 2. Use `require('./connection-check.js').verifyDesktop({apiUrl: 'http://localhost:API_PORT', bridgeUrl: 'ws://localhost:BRIDGE_PORT'}).then(console.log, console.error)` with the actual Desktop addresses.
-3. For API transport coverage, start `bun run test:native-fixture`. It writes `.local/transport-target.json` with an ephemeral address and fixture ID. Invoke `require('./connection-check.js').verifyClientTransport(baseUrl, fixtureId).then(console.log, console.error)` in the native debugger using those values.
+3. For API transport coverage, start `bun run test:fixture`. It writes `.local/transport-target.json` with an ephemeral address and fixture ID. Invoke `require('./connection-check.js').verifyClientTransport(baseUrl, fixtureId).then(console.log, console.error)` in the native debugger using those values.
 4. Expect `{operations:149,httpErrors:true,emptyJson:true}`. The receiver writes `.local/transport-result.json`; expect 149 requests, 49 JSON bodies, and one multipart body. Stop the fixture with Ctrl+C.
 
 The optional diagnostics bundle is removed by the next normal build and is not included in a normal packaged release.

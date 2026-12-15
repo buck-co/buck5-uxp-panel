@@ -5,12 +5,14 @@
     "": {
       "name": "adobe-uxp-solid-vite-starter",
       "dependencies": {
-        "@buck5/bridge": "workspace:*",
+        "@buck5/bridge": "0.14.5",
         "@buck5/uxp-client": "workspace:*",
+        "lucide": "1.52.0",
         "solid-js": "^1.9.9",
       },
       "devDependencies": {
         "@biomejs/biome": "^2.2.0",
+        "@buck5/ui-theme": "0.14.5",
         "@hey-api/openapi-ts": "0.98.2",
         "@types/bun": "^1.3.0",
         "fflate": "^0.8.2",
@@ -23,10 +25,6 @@
     "packages/buck5-uxp-client": {
       "name": "@buck5/uxp-client",
       "version": "0.1.0",
-    },
-    "vendor/buck5-bridge": {
-      "name": "@buck5/bridge",
-      "version": "0.13.3",
     },
   },
   "packages": {
@@ -84,7 +82,9 @@
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.5.13", "", { "os": "win32", "cpu": "x64" }, "sha512-VOofU/nW761XWzUeUNE8zzYNyPrxuMuNFMizL0qz7J75yeV8N7WFheUlk1/K6dOkaFpH9wJ+lDKlwjAbw0346w=="],
 
-    "@buck5/bridge": ["@buck5/bridge@workspace:vendor/buck5-bridge"],
+    "@buck5/bridge": ["@buck5/bridge@0.14.5", "http://verdaccio.pipeline.nyc.k8s.buck.local/@buck5/bridge/-/bridge-0.14.5.tgz", { "peerDependencies": { "solid-js": "*" } }, "sha512-9XBUzdLpQERQoXatDac3jF0fQ50S857TOUwV0vDJPs+oo6K6MQs0cL1vhiRQ2uVZc2xlCzOOuRYqqlhT/Jcjbw=="],
+
+    "@buck5/ui-theme": ["@buck5/ui-theme@0.14.5", "http://verdaccio.pipeline.nyc.k8s.buck.local/@buck5/ui-theme/-/ui-theme-0.14.5.tgz", {}, "sha512-gXA7Dzyd9/pNyJKbO2uqog2krDVB13JM8jSDTo5gOEBYgFmonZ/FemzWvhuFXzZ0t5x9yCmCDG3KXC5Nac5+ZQ=="],
 
     "@buck5/uxp-client": ["@buck5/uxp-client@workspace:packages/buck5-uxp-client"],
 
@@ -289,6 +289,8 @@
     "lightningcss-win32-x64-msvc": ["lightningcss-win32-x64-msvc@1.33.0", "", { "os": "win32", "cpu": "x64" }, "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA=="],
 
     "lru-cache": ["lru-cache@5.1.1", "", { "dependencies": { "yallist": "^3.0.2" } }, "sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w=="],
+
+    "lucide": ["lucide@1.52.0", "", {}, "sha512-XlP0U+m3seobjTPfT0Ybg9YqJeTwSxx1I6R2Ty7vwpA/4HtibMbV28p9tW7AnIwb77YkTboK9x/OPBEqGAzCFg=="],
 
     "merge-anything": ["merge-anything@5.1.7", "", { "dependencies": { "is-what": "^4.1.8" } }, "sha512-eRtbOb1N5iyH0tkQDAoQ4Ipsp/5qSR79Dzrz8hEPxRX10RWWR/iQXdoKmBSRCThY1Fh5EhISDtpSc93fpxUniQ=="],
 

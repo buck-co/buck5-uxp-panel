@@ -4,7 +4,7 @@
 
 MOV and MP4 now use independent timeline exports with the same captured project, sequence, Full sequence range, Edit/Task context, output version and basename. The preview uses `BUCK_H264_10Mbps.epr` from the shared preset folder, while the MOV uses the separately selected master preset. MP4 submission does not wait for MOV completion and does not read the MOV. This supersedes the MOV-to-MP4 transcode requirements below.
 
-The Make preview MP4 child now queues a real AME job. MOV and MP4 have separate attempted/accepted state and retry protection. Validation checks both preset extensions and all three output collisions (MOV, OTIO, MP4). Disabling the preview child or its Aquarium parent skips the preview job. Actual Aquarium actions still return skipped because the deployed API contract is unresolved. Neither queue acceptance is treated as render completion; preview upload must eventually await its own correlated MP4 completion event. Native completion tracking remains pending.
+The Make preview MP4 step now queues a real AME job. MOV and MP4 have separate attempted/accepted state and retry protection. Validation checks both preset extensions and all three output collisions (MOV, OTIO, MP4). Disabling the Make preview MP4 step skips the preview job; since 2026-11-12 it is a top-level step and no longer follows the Aquarium group. Actual Aquarium actions still return skipped because the deployed API contract is unresolved. Neither queue acceptance is treated as render completion; preview upload must eventually await its own correlated MP4 completion event. Native completion tracking remains pending.
 
 ## Requested workflow
 
@@ -24,9 +24,9 @@ The MOV must be rendered before the Aquarium group executes. An accepted AME sub
 
 ## Implemented now
 
-The Publisher overview exposes the four actions as children of one selectable `Publish to Aquarium` group, placed after Media Encoder submission. Desktop already flattens nested children in order and excludes a disabled parent's descendants. The parent has no execution phase; its children own their work.
+The Publisher overview shows `Make preview MP4` as its own step after Media Encoder submission, then one selectable `Publish to Aquarium` row. That row's three children (Create Aquarium Version, Upload OTIO, Upload preview file) are sent with `hidden: true`: Desktop's overview skips hidden items, but its executor still flattens and runs them in order, and disabling the parent excludes all of them. Desktop's "show hidden items" setting reveals them. The parent has no execution phase; its children own their work.
 
-Current rehearsal continues to submit a MOV and export local OTIO. All four Aquarium children are explicitly labelled pending and return skipped. No render completion, MP4 generation, Version creation or media upload is claimed. The final rehearsal message still reports queue submission only.
+Current rehearsal continues to submit a MOV and export local OTIO. The three Aquarium children are explicitly labelled pending and return skipped. No render completion, MP4 generation, Version creation or media upload is claimed. The final rehearsal message still reports queue submission only.
 
 ## Integration requirements
 

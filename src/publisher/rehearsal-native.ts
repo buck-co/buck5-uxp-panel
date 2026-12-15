@@ -4,10 +4,15 @@ import {
   type DependencySequence,
   scanSequenceDependencies,
 } from './dependencies';
+import { prepareEncoder, startEncoder } from './encoder-queue';
 import { boundSequence, publisherHost } from './premiere';
-import type { RehearsalHost } from './rehearsal';
+import type { PublishHost } from './publisher';
+import { createRenderMonitor, type RenderEventAPI } from './render-events';
 
-declare const require: (name: 'premierepro') => {
+declare const require: (name: 'premierepro') => Omit<
+  RenderEventAPI,
+  'EncoderManager'
+> & {
   ClipProjectItem: { cast(item: unknown): DependencyClip | null };
   ProjectConverter?: {
     exportAsOpenTimelineIO?: (
@@ -17,8 +22,12 @@ declare const require: (name: 'premierepro') => {
     ) => Promise<boolean>;
   };
   EncoderManager: {
+    EVENT_RENDER_COMPLETE: string;
+    EVENT_RENDER_QUEUE?: string;
     getManager(): {
       isAMEInstalled: boolean;
+      launchEncoder?(): Promise<boolean>;
+      startBatchEncode?(): Promise<boolean>;
       exportSequence(
         sequence: unknown,
         type: unknown,
@@ -30,8 +39,19 @@ declare const require: (name: 'premierepro') => {
   };
   Constants: { ExportType: { QUEUE_TO_AME: unknown } };
 };
-export const rehearsalHost: RehearsalHost = {
+const renderMonitor = createRenderMonitor(() => require('premierepro'));
+export const rehearsalHost: PublishHost = {
+  onRenderComplete: renderMonitor.subscribe,
   ...publisherHost,
+  prepareQueue(count, closed) {
+    return prepareEncoder(require('premierepro'), count, closed);
+  },
+  startQueue(closed) {
+    return startEncoder(
+      require('premierepro').EncoderManager.getManager(),
+      closed,
+    );
+  },
   async capabilities() {
     const api = require('premierepro');
     return {
@@ -56,8 +76,6 @@ export const rehearsalHost: RehearsalHost = {
     const api = require('premierepro');
     if (typeof api.ProjectConverter?.exportAsOpenTimelineIO !== 'function')
       throw new Error('Native OTIO export requires Premiere 26.2 or newer.');
-    if (plan.range !== 'full')
-      throw new Error('OTIO rehearsal requires Full sequence.');
     return api.ProjectConverter.exportAsOpenTimelineIO(
       await boundSequence(plan),
       path,
@@ -69,12 +87,17 @@ export const rehearsalHost: RehearsalHost = {
     const manager = api.EncoderManager.getManager();
     if (!manager.isAMEInstalled)
       throw new Error('Adobe Media Encoder is not installed.');
-    return manager.exportSequence(
-      await boundSequence(plan),
-      api.Constants.ExportType.QUEUE_TO_AME,
-      path,
-      plan.presetPath,
-      true,
+    const sequence = await boundSequence(plan);
+    return renderMonitor.queue(plan, path, () =>
+      manager.exportSequence(
+        sequence,
+        api.Constants.ExportType.QUEUE_TO_AME,
+        path,
+        plan.presetPath,
+        plan.range === 'full',
+      ),
     );
   },
 };
+
+export { reviewEncoder } from './review';

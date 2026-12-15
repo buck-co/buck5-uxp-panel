@@ -1,14 +1,14 @@
 // Plugin identity and host requirements live here; version comes from package.json.
 export default {
-  id: 'com.example.solid-premiere',
-  name: 'BUCK5',
-  host: { app: 'premierepro', minVersion: '25.6.0' },
+  id: 'com.buck5.premiere.beta',
+  name: 'BUCK5 Beta',
+  host: { app: 'premierepro', minVersion: '26.2.0' },
   panel: {
     id: 'main',
-    label: { default: 'BUCK5' },
-    minimumSize: { width: 260, height: 260 },
-    preferredDockedSize: { width: 320, height: 420 },
-    preferredFloatingSize: { width: 360, height: 480 },
+    label: { default: 'BUCK5 Beta' },
+    minimumSize: { width: 336, height: 396 },
+    preferredDockedSize: { width: 336, height: 604 },
+    preferredFloatingSize: { width: 336, height: 604 },
   },
   requiredPermissions: {
     network: {
@@ -20,5 +20,7 @@ export default {
       ],
     },
     localFileSystem: 'request',
+    // Publisher "Open render folder": shell.openPath on folders only ("").
+    launchProcess: { schemes: [], extensions: [''] },
   },
 };

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createClient } from '@buck5/uxp-client';
+import { client, createClient, createDesktopClient } from '@buck5/uxp-client';
 import inventory from '../packages/buck5-uxp-client/schema/inventory.json';
 import * as sdk from '../packages/buck5-uxp-client/src/generated/sdk.gen';
 
@@ -136,4 +136,18 @@ describe('UXP API transport', () => {
       body: { file: new Blob(['fixture'], { type: 'image/png' }) },
     });
   });
+});
+
+test('Desktop client uses package configuration and isolates launch endpoint overrides', () => {
+  const original = client.getConfig();
+  try {
+    client.setConfig({ baseUrl: 'http://localhost:41000' });
+    const configured = createDesktopClient();
+    const launched = createDesktopClient('http://localhost:42000');
+    client.setConfig({ baseUrl: 'http://localhost:43000' });
+    expect(configured.getConfig().baseUrl).toBe('http://localhost:41000');
+    expect(launched.getConfig().baseUrl).toBe('http://localhost:42000');
+  } finally {
+    client.setConfig(original);
+  }
 });
